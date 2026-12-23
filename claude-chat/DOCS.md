@@ -1,0 +1,93 @@
+# Claude Chat
+
+Claude Chat is a Home Assistant app that serves a phone-friendly chat UI for Claude Code. It talks to the `claude` CLI directly, so a Claude Pro, Max, or Ultra subscription works without an Anthropic API key.
+
+## Installation
+
+1. Go to **Settings → Apps**.
+2. Open **Repositories** from the menu and add:
+   `https://github.com/chayelheinsen/ha-claude-chat`
+3. Install **Claude Chat**.
+4. Start the app and choose **Open Web UI**. Turn on **Show in sidebar** if you want a **Claude Chat** panel.
+
+The app supports `aarch64` and `amd64`.
+
+## Sign in with a Claude subscription
+
+You do **not** need an API key.
+
+### Option A: in-app sign-in (recommended on a phone)
+
+1. Open Claude Chat.
+2. Tap **Sign in**.
+3. Tap the Anthropic login link. It opens in the browser.
+4. Sign in with the claude.ai account that has your Pro, Max, or Ultra plan.
+5. Copy the code Anthropic shows after you approve access.
+6. Paste that code into the Claude Chat sign-in box and submit it.
+
+Credentials are stored in `/data/home/.claude` and survive app restarts and updates.
+
+### Option B: long-lived OAuth token
+
+On a computer that already has Claude Code:
+
+```bash
+claude setup-token
+```
+
+Copy the token into the app option **Claude OAuth token**. That value is exported as `CLAUDE_CODE_OAUTH_TOKEN`. Leave the option empty if you signed in from the UI.
+
+Do not set `ANTHROPIC_API_KEY` unless you intentionally want API-key billing. This app never writes that variable.
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `oauth_token` | empty | Optional `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. |
+| `working_dir` | `/homeassistant` | Directory Claude Code uses as its workspace. |
+| `default_model` | empty | Optional model alias or full name, such as `sonnet`. |
+| `permission_mode` | `default` | `default` asks before tools, `acceptEdits` auto-approves file edits, `plan` stays in planning mode. |
+
+You can also change permission mode from the chat header.
+
+## Using the chat
+
+- **New Chat** starts a fresh Claude Code session.
+- The session drawer lists earlier chats. Sessions resume with `claude --resume`.
+- While Claude is working, **Stop** cancels the current turn.
+- When Claude wants to run a tool, tap **Allow** or **Deny**.
+- Code blocks have a **Copy** button.
+
+Home Assistant configuration is mounted at `/homeassistant`. Claude can also reach the Supervisor API with the app's Supervisor token, which is how prompts such as "Check recent HA logs" work.
+
+## Persistence
+
+| Path | Contents |
+| --- | --- |
+| `/data/home/.claude` | Claude Code credentials and session transcripts |
+| `/data/sessions.json` | Chat titles and session metadata |
+
+## Troubleshooting
+
+**The UI loads but chat fails immediately.** Open Sign in and confirm the status is logged in. If you set `oauth_token`, check that the token is complete and was generated with `claude setup-token`.
+
+**The login link does nothing.** Long-press the link and open it in Safari, then return to Claude Chat to paste the code.
+
+**Ingress shows a blank page.** Restart the app and open it from **Open Web UI** rather than a bookmarked Ingress URL from an older install.
+
+**Claude cannot see config files.** Confirm `working_dir` is `/homeassistant` and that the app has permission to map the Home Assistant config folder.
+
+## Privileges
+
+This app requests:
+
+- Home Assistant Core API access, so Claude can inspect entities and call services
+- Supervisor manager role, so Claude can read logs, app state, and create backups when asked
+- Read/write access to the Home Assistant config, share, and media folders
+- Read-only access to SSL certificates and backups
+
+Those mounts are what let Claude work on your real Home Assistant setup from the chat.
+
+## Support
+
+Report issues at [https://github.com/chayelheinsen/ha-claude-chat/issues](https://github.com/chayelheinsen/ha-claude-chat/issues).

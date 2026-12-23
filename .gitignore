@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.data/
+claude-chat/node_modules/
+claude-chat/dist/

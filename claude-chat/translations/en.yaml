@@ -1,0 +1,13 @@
+configuration:
+  oauth_token:
+    name: Claude OAuth token
+    description: Optional long-lived CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`. Leave empty to sign in from the chat UI with your Claude Pro, Max, or Ultra subscription.
+  working_dir:
+    name: Working directory
+    description: Directory Claude Code starts in. Default is the Home Assistant config folder.
+  default_model:
+    name: Default model
+    description: Optional Claude model alias or full name, for example sonnet or opus. Leave empty to use the CLI default.
+  permission_mode:
+    name: Permission mode
+    description: default asks before tools, acceptEdits auto-approves file edits, plan stays in planning mode.

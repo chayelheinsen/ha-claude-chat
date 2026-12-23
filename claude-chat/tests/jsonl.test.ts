@@ -1,23 +1,24 @@
-import { describe, expect, it } from "vitest";
-import { JsonlParser, encodeJsonl } from "../src/jsonl.js";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { JsonlParser, encodeJsonl } from "../dist/jsonl.js";
 
 describe("JsonlParser", () => {
   it("parses complete lines and keeps partial leftovers", () => {
     const parser = new JsonlParser();
-    expect(parser.push('{"type":"system"')).toEqual([]);
-    expect(parser.push(',"subtype":"init"}\n{"type":"result"}\n{"type":')).toEqual([
+    assert.deepEqual(parser.push('{"type":"system"'), []);
+    assert.deepEqual(parser.push(',"subtype":"init"}\n{"type":"result"}\n{"type":'), [
       { type: "system", subtype: "init" },
       { type: "result" },
     ]);
-    expect(parser.push('"assistant"}\n')).toEqual([{ type: "assistant" }]);
+    assert.deepEqual(parser.push('"assistant"}\n'), [{ type: "assistant" }]);
   });
 
   it("ignores non-json banners", () => {
     const parser = new JsonlParser();
-    expect(parser.push("Claude Code\n{\"type\":\"result\"}\n")).toEqual([{ type: "result" }]);
+    assert.deepEqual(parser.push('Claude Code\n{"type":"result"}\n'), [{ type: "result" }]);
   });
 
   it("encodes a single JSON line", () => {
-    expect(encodeJsonl({ type: "user" })).toBe('{"type":"user"}\n');
+    assert.equal(encodeJsonl({ type: "user" }), '{"type":"user"}\n');
   });
 });

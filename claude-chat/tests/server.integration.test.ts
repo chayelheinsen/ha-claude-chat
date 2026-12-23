@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import WebSocket from "ws";
@@ -41,17 +42,22 @@ describe("chat server integration", () => {
       ws.send(JSON.stringify({ type: "send", sessionId, text: "Check HA config" }));
       await waitFor(() => inbox.events.some((event) => event.type === "delta"));
       const ended = await inbox.waitForType("turn_end");
-      expect(ended.session.messages.some((message: any) => message.role === "assistant" && message.text.includes("Hello from mock"))).toBe(true);
+      assert.equal(
+        ended.session.messages.some(
+          (message: any) => message.role === "assistant" && message.text.includes("Hello from mock"),
+        ),
+        true,
+      );
 
       const stored = JSON.parse(readFileSync(join(dataDir, "sessions.json"), "utf8"));
-      expect(stored.sessions[0].claudeSessionId).toBeTruthy();
+      assert.ok(stored.sessions[0].claudeSessionId);
       const resumeId = stored.sessions[0].claudeSessionId;
 
       inbox.events.length = 0;
       ws.send(JSON.stringify({ type: "send", sessionId, text: "RESUME_CHECK" }));
       const resumed = await inbox.waitForType("turn_end");
       const assistant = [...resumed.session.messages].reverse().find((message: any) => message.role === "assistant");
-      expect(assistant.text).toContain(`Resumed ${resumeId}`);
+      assert.ok(assistant.text.includes(`Resumed ${resumeId}`));
     } finally {
       ws.close();
       await server.close();
@@ -68,7 +74,7 @@ describe("chat server integration", () => {
       await waitFor(() => inbox.events.some((event) => event.type === "delta"));
       ws.send(JSON.stringify({ type: "abort" }));
       const ended = await inbox.waitForType("turn_end");
-      expect(ended.session).toBeTruthy();
+      assert.ok(ended.session);
     } finally {
       ws.close();
       await server.close();
@@ -83,12 +89,12 @@ describe("chat server integration", () => {
       await inbox.waitForType("state");
       ws.send(JSON.stringify({ type: "send", text: "NEED_PERMISSION" }));
       const permission = await inbox.waitForType("permission_request");
-      expect(permission.permission.toolName).toBe("Bash");
+      assert.equal(permission.permission.toolName, "Bash");
       ws.send(JSON.stringify({ type: "permission", requestId: permission.permission.requestId, behavior: "allow" }));
       const ended = await inbox.waitForType("turn_end");
       const assistant = [...ended.session.messages].reverse().find((message: any) => message.role === "assistant");
-      expect(assistant.text).toContain("Config check finished");
-      expect(assistant.tools?.[0]?.output).toContain("Configuration is valid");
+      assert.ok(assistant.text.includes("Config check finished"));
+      assert.ok(assistant.tools?.[0]?.output.includes("Configuration is valid"));
     } finally {
       ws.close();
       await server.close();
@@ -101,9 +107,9 @@ describe("chat server integration", () => {
       process.env.CLAUDE_CODE_OAUTH_TOKEN = "should-not-appear-in-response";
       const res = await fetch(`${baseUrl}/api/auth`);
       const body = await res.text();
-      expect(body).not.toContain("should-not-appear-in-response");
+      assert.equal(body.includes("should-not-appear-in-response"), false);
       const json = JSON.parse(body) as { loggedIn: boolean };
-      expect(typeof json.loggedIn).toBe("boolean");
+      assert.equal(typeof json.loggedIn, "boolean");
     } finally {
       delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
       await server.close();
@@ -115,14 +121,14 @@ describe("chat server integration", () => {
     try {
       const started = await fetch(`${baseUrl}/api/auth/login`, { method: "POST" });
       const startBody = (await started.json()) as { loginUrl: string };
-      expect(startBody.loginUrl).toContain("https://claude.ai/oauth/authorize");
+      assert.ok(startBody.loginUrl.includes("https://claude.ai/oauth/authorize"));
       const submitted = await fetch(`${baseUrl}/api/auth/code`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ code: "good-code" }),
       });
       const done = (await submitted.json()) as { loggedIn: boolean };
-      expect(done.loggedIn).toBe(true);
+      assert.equal(done.loggedIn, true);
     } finally {
       await server.close();
     }

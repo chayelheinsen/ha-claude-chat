@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.json && node scripts/copy-public.mjs",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 tests/*.test.ts"
   },
   "dependencies": {
     "ws": "^8.18.3"
@@ -15,7 +15,6 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "@types/ws": "^8.5.13",
-    "typescript": "^5.7.2",
-    "vitest": "^3.0.5"
+    "typescript": "^5.7.2"
   }
 }

@@ -1,14 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { extractLoginUrl, parseAuthStatusJson, AuthManager } from "../src/auth.js";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { extractLoginUrl, parseAuthStatusJson, AuthManager } from "../dist/auth.js";
 import { mockClaude, tempDir } from "./helpers.js";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
-import { chmodSync } from "node:fs";
+import { matchObject } from "./assert-helpers.js";
 
 describe("auth helpers", () => {
   it("extracts the OAuth URL from CLI output", () => {
     const text = "If the browser didn't open, visit: https://claude.ai/oauth/authorize?mock=1&client=ha-chat\nPaste code";
-    expect(extractLoginUrl(text)).toBe("https://claude.ai/oauth/authorize?mock=1&client=ha-chat");
+    assert.equal(extractLoginUrl(text), "https://claude.ai/oauth/authorize?mock=1&client=ha-chat");
   });
 
   it("parses claude auth status JSON", () => {
@@ -18,7 +19,7 @@ describe("auth helpers", () => {
       "email": "user@example.com",
       "subscriptionType": "max"
     }`);
-    expect(parsed).toMatchObject({
+    matchObject(parsed, {
       loggedIn: true,
       authMethod: "claude.ai",
       email: "user@example.com",
@@ -34,14 +35,14 @@ describe("interactive login", () => {
     mkdirSync(homeDir, { recursive: true });
     const auth = new AuthManager(mockClaude, homeDir);
     const before = await auth.status();
-    expect(before.loggedIn).toBe(false);
+    assert.equal(before.loggedIn, false);
 
     const started = await auth.startLogin();
-    expect(started.loginInProgress).toBe(true);
-    expect(started.loginUrl).toContain("https://claude.ai/oauth/authorize");
+    assert.equal(started.loginInProgress, true);
+    assert.ok(started.loginUrl?.includes("https://claude.ai/oauth/authorize"));
 
     const after = await auth.submitCode("good-code");
-    expect(after.loggedIn).toBe(true);
-    expect(after.loginInProgress).toBe(false);
+    assert.equal(after.loggedIn, true);
+    assert.equal(after.loginInProgress, false);
   });
 });

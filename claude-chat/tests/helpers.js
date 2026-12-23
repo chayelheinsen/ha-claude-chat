@@ -2,20 +2,15 @@ import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createChatServer, type ChatServer } from "../src/server.js";
+import { createChatServer } from "../dist/server.js";
 
 export const mockClaude = fileURLToPath(new URL("./mock-claude.mjs", import.meta.url));
 
-export function tempDir(prefix = "ha-claude-chat-"): string {
+export function tempDir(prefix = "ha-claude-chat-") {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
-export async function startTestServer(options: { loggedIn?: boolean } = {}): Promise<{
-  server: ChatServer;
-  dataDir: string;
-  homeDir: string;
-  baseUrl: string;
-}> {
+export async function startTestServer(options = {}) {
   chmodSync(mockClaude, 0o755);
   const dataDir = tempDir();
   const homeDir = join(dataDir, "home");
@@ -53,10 +48,7 @@ export async function startTestServer(options: { loggedIn?: boolean } = {}): Pro
   return { server, dataDir, homeDir, baseUrl: `http://127.0.0.1:${port}` };
 }
 
-export async function waitFor(
-  predicate: () => boolean | Promise<boolean>,
-  timeoutMs = 5000,
-): Promise<void> {
+export async function waitFor(predicate, timeoutMs = 5000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (await predicate()) return;

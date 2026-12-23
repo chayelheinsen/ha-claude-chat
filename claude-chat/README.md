@@ -2,14 +2,21 @@
 
 Chat with Claude Code from your phone, inside Home Assistant.
 
-This app runs the official `claude` CLI with your Claude Pro, Max, or Ultra subscription and serves a mobile-first chat UI through Ingress. It is meant for quick Home Assistant questions and edits when a terminal is awkward on a phone.
+This app runs the official `claude` CLI with your Claude Pro, Max, or Ultra subscription and serves a mobile-first chat UI through Ingress. It is meant for Home Assistant questions and edits when a terminal is awkward on a phone.
+
+## Features
+
+- Phone layout for the Companion app and mobile Safari
+- Streaming replies, tool cards, and Allow / Deny prompts
+- Session history that resumes after a restart
+- Subscription sign-in from the chat UI, or an optional `claude setup-token` value
 
 ## Install
 
-1. Add this repository in **Settings → Apps → Repositories**:
-   `https://github.com/chayelheinsen/ha-claude-chat`
-2. Install **Claude Chat** and start it.
-3. Open the Web UI.
-4. Tap **Sign in** and complete Claude subscription login, or set the optional OAuth token in the app configuration.
+1. In Home Assistant, open **Settings → Apps → Repositories**.
+2. Add `https://github.com/chayelheinsen/ha-claude-chat`.
+3. Install **Claude Chat** and start it.
+4. Open the Web UI.
+5. Sign in with your Claude subscription from the account button, or set **Claude OAuth token** in the app configuration.
 
 Full setup notes are in [DOCS.md](DOCS.md).

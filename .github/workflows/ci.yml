@@ -28,4 +28,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build add-on image
-        run: docker build -t ha-claude-chat:ci ./claude-chat
+        run: docker build --build-arg BUILD_FROM=ghcr.io/home-assistant/base:latest -t ha-claude-chat:ci ./claude-chat

@@ -1,5 +1,5 @@
 name: "Claude Chat"
-version: "1.0.0"
+version: "1.0.1"
 slug: claude_chat
 description: "Mobile-first chat UI for Claude Code, served through Home Assistant Ingress"
 url: "https://github.com/chayelheinsen/ha-claude-chat"

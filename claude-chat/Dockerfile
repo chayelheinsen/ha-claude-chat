@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 
-ARG BUILD_FROM=node:22-bookworm-slim
-
-FROM ${BUILD_FROM} AS build
+# Pin the Node 22 Debian base directly. Home Assistant Supervisor may still
+# pass --build-arg BUILD_FROM=ghcr.io/home-assistant/base:latest (Alpine),
+# which must not override this image.
+FROM docker.io/library/node:22-bookworm-slim AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -12,8 +13,7 @@ COPY public ./public
 COPY scripts ./scripts
 RUN npm run build
 
-ARG BUILD_FROM=node:22-bookworm-slim
-FROM ${BUILD_FROM}
+FROM docker.io/library/node:22-bookworm-slim
 
 ARG CLAUDE_CODE_VERSION=latest
 

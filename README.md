@@ -25,10 +25,6 @@ The app runs the official `claude` CLI in streaming JSON mode and serves the UI 
 4. Install **Claude Chat**, start the app, and choose **Open Web UI**. Turn on **Show in sidebar** if you want a **Claude Chat** panel.
 5. Sign in with your Claude subscription using one of the two paths below.
 
-Until this repository is on `main`, Supervisor can install from the pull-request branch:
-
-`https://github.com/chayelheinsen/ha-claude-chat#cursor/ha-claude-chat-app-8180`
-
 ## Sign in with a Claude subscription
 
 Do not set `ANTHROPIC_API_KEY` unless you intentionally want API-key billing. This app never writes that variable.

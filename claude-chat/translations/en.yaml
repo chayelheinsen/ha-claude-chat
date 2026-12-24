@@ -8,6 +8,3 @@ configuration:
   default_model:
     name: Default model
     description: Optional Claude model alias or full name, for example sonnet or opus. Leave empty to use the CLI default.
-  permission_mode:
-    name: Permission mode
-    description: default asks before tools, acceptEdits auto-approves file edits, plan stays in planning mode.

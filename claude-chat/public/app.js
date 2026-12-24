@@ -12,8 +12,8 @@
   const sessionList = document.getElementById("sessionList");
   const sessionTitle = document.getElementById("sessionTitle");
   const statusLine = document.getElementById("statusLine");
+  const statusDot = document.getElementById("statusDot");
   const authBtn = document.getElementById("authBtn");
-  const modeSelect = document.getElementById("modeSelect");
   const authModal = document.getElementById("authModal");
   const authSummary = document.getElementById("authSummary");
   const loginLink = document.getElementById("loginLink");
@@ -29,13 +29,14 @@
     activeSessionId: null,
     session: null,
     auth: { loggedIn: false },
-    permissionMode: "default",
     streaming: false,
     stickToBottom: true,
   };
 
   let socket = null;
   let reconnectTimer = null;
+  const openTools = new Set();
+  let toolsGroupOpen = false;
 
   function apiUrl(path) {
     return path.replace(/^\//, "");
@@ -48,13 +49,18 @@
     return proto + "//" + url.host + url.pathname;
   }
 
+  function setStatus(text, kind) {
+    statusLine.textContent = text;
+    statusDot.setAttribute("data-state", kind || "ready");
+  }
+
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
       return;
     }
     socket = new WebSocket(wsUrl());
     socket.addEventListener("open", function () {
-      statusLine.textContent = "Connected";
+      setStatus("Connected", "ready");
     });
     socket.addEventListener("message", function (event) {
       try {
@@ -64,7 +70,7 @@
       }
     });
     socket.addEventListener("close", function () {
-      statusLine.textContent = "Reconnecting…";
+      setStatus("Reconnecting…", "connecting");
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(connect, 1200);
     });
@@ -85,7 +91,6 @@
         activeSessionId: event.activeSessionId,
         session: event.session,
         auth: event.auth || state.auth,
-        permissionMode: event.permissionMode || "default",
         streaming: Boolean(event.streaming),
       });
       renderAll();
@@ -136,7 +141,9 @@
       return;
     }
     if (event.type === "status") {
-      showToast(event.text);
+      if (event.text && event.text !== "Thinking…") {
+        showToast(event.text);
+      }
       return;
     }
     if (event.type === "turn_end") {
@@ -164,7 +171,6 @@
 
   function renderAll() {
     sessionTitle.textContent = state.session?.title || "Claude Chat";
-    modeSelect.value = state.permissionMode;
     stopBtn.classList.toggle("hidden", !state.streaming);
     sendBtn.disabled = state.streaming;
     renderAuth();
@@ -179,10 +185,10 @@
     if (loggedIn) {
       const bits = [state.auth.email, state.auth.subscriptionType, state.auth.authMethod].filter(Boolean);
       authSummary.textContent = bits.length ? "Signed in: " + bits.join(" · ") : "Signed in with Claude.";
-      statusLine.textContent = state.streaming ? "Claude is working…" : "Ready";
+      setStatus(state.streaming ? "Working…" : "Ready", state.streaming ? "working" : "ready");
     } else {
       authSummary.textContent = "Sign in with your Claude Pro, Max, or Ultra subscription.";
-      statusLine.textContent = "Sign in required";
+      setStatus("Sign in", "signin");
     }
     if (state.auth?.loginUrl) {
       loginLink.href = state.auth.loginUrl;
@@ -219,7 +225,21 @@
     });
   }
 
+  function captureOpenTools() {
+    transcript.querySelectorAll("details.tool-card[open]").forEach(function (node) {
+      const id = node.getAttribute("data-tool-id");
+      if (id) openTools.add(id);
+    });
+    transcript.querySelectorAll("details.tool-card:not([open])").forEach(function (node) {
+      const id = node.getAttribute("data-tool-id");
+      if (id) openTools.delete(id);
+    });
+    const group = transcript.querySelector("details.tool-group");
+    if (group) toolsGroupOpen = group.open;
+  }
+
   function renderTranscript() {
+    captureOpenTools();
     const messages = state.session?.messages || [];
     if (!messages.length) {
       transcript.innerHTML =
@@ -238,29 +258,49 @@
     }
   }
 
+  function renderTool(tool) {
+    const open = openTools.has(tool.id) ? " open" : "";
+    return (
+      '<details class="tool-card" data-tool-id="' +
+      escapeHtml(tool.id) +
+      '"' +
+      open +
+      "><summary><span class=\"tool-name\">" +
+      escapeHtml(tool.name) +
+      '</span><span class="tool-summary">' +
+      escapeHtml(tool.summary || "") +
+      "</span></summary><pre>" +
+      escapeHtml(JSON.stringify(tool.input || {}, null, 2)) +
+      "</pre>" +
+      (tool.output ? "<pre>" + escapeHtml(tool.output) + "</pre>" : "") +
+      "</details>"
+    );
+  }
+
+  function renderTools(tools) {
+    if (!tools.length) return "";
+    const cards = tools.map(renderTool).join("");
+    if (tools.length === 1) return cards;
+    return (
+      '<details class="tool-group"' +
+      (toolsGroupOpen ? " open" : "") +
+      "><summary>Used " +
+      tools.length +
+      " tools</summary>" +
+      cards +
+      "</details>"
+    );
+  }
+
   function renderMessage(message) {
-    const tools = (message.tools || [])
-      .map(function (tool) {
-        return (
-          '<details class="tool-card"><summary><strong>' +
-          escapeHtml(tool.name) +
-          "</strong> · " +
-          escapeHtml(tool.summary || "") +
-          "</summary><pre>" +
-          escapeHtml(JSON.stringify(tool.input || {}, null, 2)) +
-          "</pre>" +
-          (tool.output ? "<pre>" + escapeHtml(tool.output) + "</pre>" : "") +
-          "</details>"
-        );
-      })
-      .join("");
+    const tools = renderTools(message.tools || []);
     let permission = "";
     if (message.permission) {
       const pending = message.permission.status === "pending";
       permission =
-        '<div class="perm-card"><div class="perm-head"><strong>' +
+        '<div class="perm-card"><div class="perm-head"><span class="tool-name">' +
         escapeHtml(message.permission.toolName) +
-        "</strong></div><p style=\"padding:0 12px\">" +
+        "</span></div><p style=\"padding:0 12px\">" +
         escapeHtml(message.permission.description || "") +
         "</p><pre>" +
         escapeHtml(JSON.stringify(message.permission.input || {}, null, 2)) +
@@ -368,11 +408,13 @@
     event.preventDefault();
     const text = input.value.trim();
     if (!text || state.streaming) return;
+    state.streaming = true;
+    stopBtn.classList.remove("hidden");
+    sendBtn.disabled = true;
+    setStatus("Working…", "working");
     send({ type: "send", sessionId: state.activeSessionId, text: text });
     input.value = "";
     input.style.height = "44px";
-    state.streaming = true;
-    stopBtn.classList.remove("hidden");
   });
 
   input.addEventListener("input", function () {
@@ -401,9 +443,6 @@
   });
   drawerScrim.addEventListener("click", function () {
     openDrawer(false);
-  });
-  modeSelect.addEventListener("change", function () {
-    send({ type: "set_permission_mode", mode: modeSelect.value });
   });
   authBtn.addEventListener("click", function () {
     authModal.classList.remove("hidden");

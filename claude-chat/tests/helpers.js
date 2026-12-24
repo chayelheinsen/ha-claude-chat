@@ -26,7 +26,6 @@ export async function startTestServer(options = {}) {
       oauth_token: "",
       working_dir: join(dataDir, "work"),
       default_model: "",
-      permission_mode: "default",
     }),
   );
   process.env.HOME = homeDir;
@@ -41,7 +40,7 @@ export async function startTestServer(options = {}) {
       oauthToken: "",
       workingDir: join(dataDir, "work"),
       defaultModel: "",
-      permissionMode: "default",
+      permissionMode: "auto",
     },
   });
   const port = await server.listen();

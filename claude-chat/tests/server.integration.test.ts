@@ -42,12 +42,11 @@ describe("chat server integration", () => {
       ws.send(JSON.stringify({ type: "send", sessionId, text: "Check HA config" }));
       await waitFor(() => inbox.events.some((event) => event.type === "delta"));
       const ended = await inbox.waitForType("turn_end");
-      assert.equal(
-        ended.session.messages.some(
-          (message: any) => message.role === "assistant" && message.text.includes("Hello from mock"),
-        ),
-        true,
+      const streamed = ended.session.messages.find(
+        (message: any) => message.role === "assistant" && message.text.includes("Hello from mock"),
       );
+      assert.ok(streamed);
+      assert.equal(streamed.thinking, "Considering the request.");
 
       const stored = JSON.parse(readFileSync(join(dataDir, "sessions.json"), "utf8"));
       assert.ok(stored.sessions[0].claudeSessionId);
@@ -58,6 +57,23 @@ describe("chat server integration", () => {
       const resumed = await inbox.waitForType("turn_end");
       const assistant = [...resumed.session.messages].reverse().find((message: any) => message.role === "assistant");
       assert.ok(assistant.text.includes(`Resumed ${resumeId}`));
+    } finally {
+      ws.close();
+      await server.close();
+    }
+  });
+
+  it("separates multi-block assistant text and does not duplicate thinking", async () => {
+    const { server, baseUrl } = await startTestServer();
+    const ws = await openSocket(baseUrl);
+    const inbox = collect(ws);
+    try {
+      await inbox.waitForType("state");
+      ws.send(JSON.stringify({ type: "send", text: "MULTI_BLOCK" }));
+      const ended = await inbox.waitForType("turn_end");
+      const assistant = [...ended.session.messages].reverse().find((message: any) => message.role === "assistant");
+      assert.equal(assistant.thinking, "Planning the reply.");
+      assert.equal(assistant.text, "first.\n\nAll four ran");
     } finally {
       ws.close();
       await server.close();

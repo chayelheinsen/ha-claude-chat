@@ -5,6 +5,29 @@ export interface ClaudeCliCapabilities {
   permissionPromptTool: boolean;
   includePartialMessages: boolean;
   appendSystemPrompt: boolean;
+  permissionModeAuto: boolean;
+}
+
+export const DEFAULT_PERMISSION_MODE = "auto";
+
+export function helpSupportsAutoMode(help: string): boolean {
+  if (!help.trim()) {
+    return true;
+  }
+  if (!help.includes("--permission-mode")) {
+    return true;
+  }
+  return /(?:^|[\s,"'|])auto(?:$|[\s,"'|)])/m.test(help);
+}
+
+export function resolvePermissionMode(help: string, requested = DEFAULT_PERMISSION_MODE): string {
+  if (requested === "auto" && !helpSupportsAutoMode(help)) {
+    if (/\bmanual\b/.test(help)) {
+      return "manual";
+    }
+    return "default";
+  }
+  return requested;
 }
 
 export async function detectClaudeCapabilities(
@@ -17,6 +40,7 @@ export async function detectClaudeCapabilities(
     permissionPromptTool: help.includes("--permission-prompt-tool"),
     includePartialMessages: help.includes("--include-partial-messages"),
     appendSystemPrompt: help.includes("--append-system-prompt"),
+    permissionModeAuto: helpSupportsAutoMode(help),
   };
 }
 
@@ -46,6 +70,10 @@ export function buildClaudeArgs(options: {
   capabilities: ClaudeCliCapabilities;
   systemPrompt?: string;
 }): string[] {
+  const permissionMode =
+    options.permissionMode === "auto" && options.capabilities.permissionModeAuto === false
+      ? "default"
+      : options.permissionMode || DEFAULT_PERMISSION_MODE;
   const args = [
     "-p",
     "--input-format",
@@ -54,7 +82,7 @@ export function buildClaudeArgs(options: {
     "stream-json",
     "--verbose",
     "--permission-mode",
-    options.permissionMode,
+    permissionMode,
   ];
   if (options.capabilities.includePartialMessages) {
     args.push("--include-partial-messages");

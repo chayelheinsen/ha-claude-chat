@@ -2,7 +2,9 @@ export interface ParsedStreamEvent {
   kind:
     | "init"
     | "text_delta"
+    | "text_start"
     | "thinking_delta"
+    | "thinking"
     | "assistant"
     | "tool_use"
     | "tool_result"
@@ -143,8 +145,15 @@ export function parseClaudeEvent(event: unknown): ParsedStreamEvent[] {
           },
         ];
       }
+      if (block?.type === "text") {
+        const started: ParsedStreamEvent[] = [{ kind: "text_start", sessionId, raw: event }];
+        if (typeof block.text === "string" && block.text) {
+          started.push({ kind: "text_delta", sessionId, text: block.text, raw: event });
+        }
+        return started;
+      }
       if (block?.type === "thinking") {
-        return [{ kind: "status", sessionId, text: "Thinking…", raw: event }];
+        return [{ kind: "ignore", sessionId, raw: event }];
       }
     }
     return [{ kind: "ignore", sessionId, raw: event }];
@@ -157,7 +166,7 @@ export function parseClaudeEvent(event: unknown): ParsedStreamEvent[] {
       if (block.type === "text" && typeof block.text === "string") {
         parsed.push({ kind: "assistant", sessionId, text: block.text, raw: event });
       } else if (block.type === "thinking" && typeof block.thinking === "string") {
-        parsed.push({ kind: "thinking_delta", sessionId, text: block.thinking, raw: event });
+        parsed.push({ kind: "thinking", sessionId, text: block.thinking, raw: event });
       } else if (block.type === "tool_use") {
         parsed.push({
           kind: "tool_use",
@@ -289,5 +298,97 @@ export function setPermissionModePayload(requestId: string, mode: string): unkno
     type: "control_request",
     request_id: requestId,
     request: { subtype: "set_permission_mode", mode },
+  };
+}
+
+export interface TurnAccumulator {
+  text: string;
+  thinking: string;
+}
+
+export interface AccumulatorUpdate {
+  textAppend?: string;
+  thinkingAppend?: string;
+}
+
+export function createTurnAccumulator(): {
+  snapshot: () => TurnAccumulator;
+  apply: (event: ParsedStreamEvent) => AccumulatorUpdate;
+} {
+  let text = "";
+  let thinking = "";
+  let sawTextDelta = false;
+  let sawThinkingDelta = false;
+  let needsTextBreak = false;
+
+  const appendBreakIfNeeded = (): string => {
+    needsTextBreak = false;
+    if (!text || text.endsWith("\n\n")) {
+      return "";
+    }
+    text += "\n\n";
+    return "\n\n";
+  };
+
+  return {
+    snapshot: () => ({ text, thinking }),
+    apply: (event) => {
+      if (event.kind === "text_start") {
+        if (text) {
+          needsTextBreak = true;
+          const gap = appendBreakIfNeeded();
+          return gap ? { textAppend: gap } : {};
+        }
+        return {};
+      }
+      if (event.kind === "text_delta" && event.text) {
+        sawTextDelta = true;
+        let prefix = "";
+        if (needsTextBreak) {
+          prefix = appendBreakIfNeeded();
+        }
+        text += event.text;
+        return { textAppend: prefix + event.text };
+      }
+      if (event.kind === "thinking_delta" && event.text) {
+        sawThinkingDelta = true;
+        thinking += event.text;
+        return { thinkingAppend: event.text };
+      }
+      if (event.kind === "thinking" && event.text) {
+        if (sawThinkingDelta) {
+          if (!thinking) {
+            thinking = event.text;
+            return { thinkingAppend: event.text };
+          }
+          return {};
+        }
+        if (thinking === event.text || thinking.includes(event.text)) {
+          return {};
+        }
+        const prefix = thinking && !thinking.endsWith("\n") ? "\n" : "";
+        thinking += prefix + event.text;
+        return { thinkingAppend: prefix + event.text };
+      }
+      if (event.kind === "assistant" && event.text) {
+        if (sawTextDelta) {
+          return {};
+        }
+        let prefix = "";
+        if (text) {
+          needsTextBreak = true;
+          prefix = appendBreakIfNeeded();
+        }
+        text += event.text;
+        return { textAppend: prefix + event.text };
+      }
+      if (event.kind === "tool_use") {
+        if (text) {
+          needsTextBreak = true;
+        }
+        return {};
+      }
+      return {};
+    },
   };
 }

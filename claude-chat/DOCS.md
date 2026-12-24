@@ -47,9 +47,8 @@ Copy the token into the app option **Claude OAuth token**. That value is exporte
 | `oauth_token` | empty | Optional `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. |
 | `working_dir` | `/homeassistant` | Directory Claude Code uses as its workspace. |
 | `default_model` | empty | Optional model alias or full name, such as `sonnet`. Empty uses the CLI default. |
-| `permission_mode` | `default` | `default` asks before tools, `acceptEdits` auto-approves file edits, `plan` stays in planning mode. |
 
-You can also change permission mode from the chat header: **Ask**, **Edit**, or **Plan**.
+Claude Code starts in **auto** mode (`--permission-mode auto`). There is no Ask / Edit / Plan selector in the chat header.
 
 ## Using the chat
 
@@ -57,7 +56,7 @@ You can also change permission mode from the chat header: **Ask**, **Edit**, or 
 - **New chat** starts a fresh Claude Code session.
 - Sessions resume with `claude --resume` after you leave a chat or restart the app.
 - While Claude is working, **Stop** cancels the current turn.
-- When Claude wants to run a tool, tap **Allow** or **Deny**.
+- Claude Code runs in auto mode. If it still asks to run a tool, tap **Allow** or **Deny**.
 - Code blocks have a **Copy** button.
 - On a new chat, the empty state offers **Check HA config**, **Check recent HA logs**, and **Review my automations**.
 

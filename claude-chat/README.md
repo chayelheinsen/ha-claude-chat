@@ -7,7 +7,8 @@ This app runs the official `claude` CLI with your Claude Pro, Max, or Ultra subs
 ## Features
 
 - Phone layout for the Companion app and mobile Safari
-- Streaming replies, tool cards, and Allow / Deny prompts
+- Streaming replies, compact tool rows, and Allow / Deny prompts if Claude Code asks
+- Claude Code auto permission mode
 - Session history that resumes after a restart
 - Subscription sign-in from the chat UI, or an optional `claude setup-token` value
 

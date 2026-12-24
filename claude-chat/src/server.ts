@@ -9,8 +9,13 @@ import { injectBaseHref, requestPath } from "./ingress.js";
 import { SessionStore } from "./sessions.js";
 import { AuthManager } from "./auth.js";
 import { ClaudeProcess } from "./claude-process.js";
-import { detectClaudeCapabilities, HA_SYSTEM_PROMPT, type ClaudeCliCapabilities } from "./cli-help.js";
-import { summarizeTool, type ParsedStreamEvent } from "./stream.js";
+import {
+  DEFAULT_PERMISSION_MODE,
+  detectClaudeCapabilities,
+  HA_SYSTEM_PROMPT,
+  type ClaudeCliCapabilities,
+} from "./cli-help.js";
+import { createTurnAccumulator, summarizeTool, type ParsedStreamEvent } from "./stream.js";
 import { safeError, safeLog } from "./redact.js";
 import type {
   ChatMessage,
@@ -44,6 +49,7 @@ interface TurnState {
   sessionId: string;
   assistantId: string;
   process: ClaudeProcess;
+  accumulator: ReturnType<typeof createTurnAccumulator>;
 }
 
 export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): Promise<ChatServer> {
@@ -59,12 +65,13 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
     join(here, "public");
   const store = new SessionStore(join(config.dataDir, "sessions.json"));
   const auth = new AuthManager(config.claudeBin, config.homeDir);
-  let permissionMode: PermissionMode = config.options.permissionMode;
+  const permissionMode: PermissionMode = config.options.permissionMode || DEFAULT_PERMISSION_MODE;
   let capabilities: ClaudeCliCapabilities = {
     permissionPromptsHost: true,
     permissionPromptTool: true,
     includePartialMessages: true,
     appendSystemPrompt: true,
+    permissionModeAuto: true,
   };
   try {
     capabilities = await detectClaudeCapabilities(config.claudeBin, {
@@ -146,27 +153,25 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       return;
     }
     const assistant = ensureAssistant(session);
+    const activeTurn = turn;
     for (const event of events) {
+      const update = activeTurn.accumulator.apply(event);
+      if (update.textAppend) {
+        const textAppend = update.textAppend;
+        store.updateMessage(sessionId, assistant.id, (message) => {
+          message.text += textAppend;
+        });
+        broadcast({ type: "delta", sessionId, messageId: assistant.id, text: textAppend });
+      }
+      if (update.thinkingAppend) {
+        const thinkingAppend = update.thinkingAppend;
+        store.updateMessage(sessionId, assistant.id, (message) => {
+          message.thinking = `${message.thinking ?? ""}${thinkingAppend}`;
+        });
+        broadcast({ type: "thinking", sessionId, messageId: assistant.id, text: thinkingAppend });
+      }
       if (event.kind === "init" && event.sessionId) {
         store.setClaudeSessionId(sessionId, event.sessionId);
-      } else if (event.kind === "text_delta" && event.text) {
-        store.updateMessage(sessionId, assistant.id, (message) => {
-          message.text += event.text;
-        });
-        broadcast({ type: "delta", sessionId, messageId: assistant.id, text: event.text });
-      } else if (event.kind === "thinking_delta" && event.text) {
-        store.updateMessage(sessionId, assistant.id, (message) => {
-          message.thinking = `${message.thinking ?? ""}${event.text}`;
-        });
-        broadcast({ type: "thinking", sessionId, messageId: assistant.id, text: event.text });
-      } else if (event.kind === "assistant" && event.text) {
-        store.updateMessage(sessionId, assistant.id, (message) => {
-          if (!message.text) {
-            message.text = event.text ?? "";
-          } else if (!message.text.includes(event.text ?? "")) {
-            message.text = event.text ?? message.text;
-          }
-        });
       } else if (event.kind === "tool_use" && event.toolId) {
         const tool: ToolCard = {
           id: event.toolId,
@@ -305,7 +310,12 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
     };
     store.appendMessage(session.id, assistant);
     const proc = getProcess(session);
-    turn = { sessionId: session.id, assistantId: assistant.id, process: proc };
+    turn = {
+      sessionId: session.id,
+      assistantId: assistant.id,
+      process: proc,
+      accumulator: createTurnAccumulator(),
+    };
     broadcast({
       type: "session",
       session: store.get(session.id)!,
@@ -351,13 +361,6 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
         }
         break;
       }
-      case "set_permission_mode":
-        permissionMode = event.mode;
-        for (const proc of processes.values()) {
-          proc.setPermissionMode(event.mode);
-        }
-        broadcast(await snapshot());
-        break;
       case "switch_session": {
         const session = store.setActive(event.sessionId);
         if (session) {
@@ -500,18 +503,6 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       processes.delete(sessionMatch[1]);
       const ok = store.delete(sessionMatch[1]);
       json(res, ok ? 200 : 404, { ok });
-      return;
-    }
-
-    if (path === "/api/permission-mode" && method === "POST") {
-      const body = await readJson(req);
-      if (body.mode === "default" || body.mode === "acceptEdits" || body.mode === "plan") {
-        permissionMode = body.mode;
-        for (const proc of processes.values()) {
-          proc.setPermissionMode(permissionMode);
-        }
-      }
-      json(res, 200, { permissionMode });
       return;
     }
 

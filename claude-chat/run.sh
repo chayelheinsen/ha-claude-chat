@@ -23,7 +23,6 @@ read_option() {
 OAUTH_TOKEN="$(read_option oauth_token "")"
 WORKING_DIR="$(read_option working_dir "/homeassistant")"
 DEFAULT_MODEL="$(read_option default_model "")"
-PERMISSION_MODE="$(read_option permission_mode "default")"
 
 if [[ -n "${OAUTH_TOKEN}" ]]; then
   export CLAUDE_CODE_OAUTH_TOKEN="${OAUTH_TOKEN}"
@@ -31,7 +30,6 @@ fi
 
 export CLAUDE_CHAT_WORKING_DIR="${WORKING_DIR}"
 export CLAUDE_CHAT_DEFAULT_MODEL="${DEFAULT_MODEL}"
-export CLAUDE_CHAT_PERMISSION_MODE="${PERMISSION_MODE}"
 export CLAUDE_CHAT_DATA_DIR="${CLAUDE_CHAT_DATA_DIR:-/data}"
 export PORT="${PORT:-8099}"
 

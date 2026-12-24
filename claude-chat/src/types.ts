@@ -1,4 +1,4 @@
-export type PermissionMode = "default" | "acceptEdits" | "plan";
+export type PermissionMode = "auto" | "default" | "acceptEdits" | "plan" | "manual";
 
 export type ChatRole = "user" | "assistant" | "system";
 
@@ -69,7 +69,6 @@ export type ClientEvent =
   | { type: "send"; sessionId?: string; text: string }
   | { type: "abort"; sessionId?: string }
   | { type: "permission"; requestId: string; behavior: "allow" | "deny" }
-  | { type: "set_permission_mode"; mode: PermissionMode }
   | { type: "switch_session"; sessionId: string }
   | { type: "new_session" }
   | { type: "rename_session"; sessionId: string; title: string }

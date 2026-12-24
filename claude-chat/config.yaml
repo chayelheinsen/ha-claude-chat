@@ -1,5 +1,5 @@
 name: "Claude Chat"
-version: "1.0.1"
+version: "1.0.2"
 slug: claude_chat
 description: "Mobile-first chat UI for Claude Code, served through Home Assistant Ingress"
 url: "https://github.com/chayelheinsen/ha-claude-chat"
@@ -27,9 +27,7 @@ options:
   oauth_token: ""
   working_dir: "/homeassistant"
   default_model: ""
-  permission_mode: "default"
 schema:
   oauth_token: "password?"
   working_dir: "str"
   default_model: "str?"
-  permission_mode: "list(default|acceptEdits|plan)"

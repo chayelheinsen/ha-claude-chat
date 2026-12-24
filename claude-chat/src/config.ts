@@ -1,7 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
-import type { AppOptions, PermissionMode } from "./types.js";
-
-const PERMISSION_MODES: PermissionMode[] = ["default", "acceptEdits", "plan"];
+import type { AppOptions } from "./types.js";
+import { DEFAULT_PERMISSION_MODE } from "./cli-help.js";
 
 export interface RuntimeConfig {
   port: number;
@@ -11,13 +10,6 @@ export interface RuntimeConfig {
   optionsPath: string;
   publicDir: string;
   options: AppOptions;
-}
-
-function asPermissionMode(value: unknown): PermissionMode {
-  if (typeof value === "string" && PERMISSION_MODES.includes(value as PermissionMode)) {
-    return value as PermissionMode;
-  }
-  return "default";
 }
 
 function readOptionsFile(path: string): Record<string, unknown> {
@@ -55,15 +47,11 @@ export function loadConfig(overrides: Partial<RuntimeConfig> = {}): RuntimeConfi
     process.env.CLAUDE_CHAT_DEFAULT_MODEL ||
     "";
 
-  const permissionMode = asPermissionMode(
-    fileOptions.permission_mode ?? process.env.CLAUDE_CHAT_PERMISSION_MODE ?? "default",
-  );
-
   const options: AppOptions = {
     oauthToken: oauthFromFile || oauthFromEnv,
     workingDir,
     defaultModel,
-    permissionMode,
+    permissionMode: DEFAULT_PERMISSION_MODE,
     ...overrides.options,
   };
 

@@ -26,7 +26,7 @@ if (args.includes("--help") || args.includes("-h")) {
 --output-format
 --verbose
 --include-partial-messages
---permission-mode
+--permission-mode <mode>  (choices: "acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan")
 --permission-prompts
 --permission-prompt-tool
 --append-system-prompt
@@ -74,7 +74,7 @@ if (args[0] === "auth" && args[1] === "login") {
     session_id: sessionId,
     cwd: process.cwd(),
     model: "mock",
-    permissionMode: "default",
+    permissionMode: "auto",
   });
 
   let pendingPermission = null;
@@ -88,7 +88,10 @@ if (args[0] === "auth" && args[1] === "login") {
       message: {
         id: randomUUID(),
         role: "assistant",
-        content: [{ type: "text", text }],
+        content: [
+          { type: "thinking", thinking: "Considering the request." },
+          { type: "text", text },
+        ],
       },
     });
     write({
@@ -211,15 +214,105 @@ if (args[0] === "auth" && args[1] === "login") {
           },
         });
       }
+      if (text.includes("MULTI_BLOCK")) {
+        write({
+          type: "stream_event",
+          session_id: sessionId,
+          event: { type: "content_block_start", content_block: { type: "thinking", thinking: "" } },
+        });
+        write({
+          type: "stream_event",
+          session_id: sessionId,
+          event: { type: "content_block_delta", delta: { type: "thinking_delta", thinking: "Planning the reply." } },
+        });
+        write({
+          type: "stream_event",
+          session_id: sessionId,
+          event: { type: "content_block_start", content_block: { type: "text", text: "" } },
+        });
+        write({
+          type: "stream_event",
+          session_id: sessionId,
+          event: { type: "content_block_delta", delta: { type: "text_delta", text: "first." } },
+        });
+        write({
+          type: "stream_event",
+          session_id: sessionId,
+          event: {
+            type: "content_block_start",
+            content_block: { type: "tool_use", id: "toolu_multi", name: "Bash", input: { command: "ha core check" } },
+          },
+        });
+        write({
+          type: "user",
+          session_id: sessionId,
+          message: {
+            role: "user",
+            content: [{ type: "tool_result", tool_use_id: "toolu_multi", content: "ok" }],
+          },
+        });
+        write({
+          type: "stream_event",
+          session_id: sessionId,
+          event: { type: "content_block_start", content_block: { type: "text", text: "" } },
+        });
+        write({
+          type: "stream_event",
+          session_id: sessionId,
+          event: { type: "content_block_delta", delta: { type: "text_delta", text: "All four ran" } },
+        });
+        write({
+          type: "assistant",
+          session_id: sessionId,
+          message: {
+            id: randomUUID(),
+            role: "assistant",
+            content: [
+              { type: "thinking", thinking: "Planning the reply." },
+              { type: "text", text: "first." },
+              { type: "tool_use", id: "toolu_multi", name: "Bash", input: { command: "ha core check" } },
+              { type: "text", text: "All four ran" },
+            ],
+          },
+        });
+        write({
+          type: "result",
+          subtype: "success",
+          session_id: sessionId,
+          is_error: false,
+          result: "All four ran",
+          duration_ms: 12,
+        });
+        return;
+      }
       const reply = text.includes("RESUME_CHECK")
         ? `Resumed ${sessionId}`
-        : `Hello from mock: ${text}`;
+        : text.includes("TABLE")
+          ? [
+              "Here is the device summary:",
+              "",
+              "| Device | Count | Status |",
+              "| :--- | ---: | :---: |",
+              "| Hatch lights and clocks | 4 | **Not saved** |",
+              "| Porch sensor | 1 | Saved |",
+            ].join("\n")
+          : `Hello from mock: ${text}`;
+      write({
+        type: "stream_event",
+        session_id: sessionId,
+        event: { type: "content_block_start", content_block: { type: "thinking", thinking: "" } },
+      });
       write({
         type: "stream_event",
         session_id: sessionId,
         event: { type: "content_block_delta", delta: { type: "thinking_delta", thinking: "Considering the request." } },
       });
-      for (const chunk of reply.match(/.{1,8}/g) || [reply]) {
+      write({
+        type: "stream_event",
+        session_id: sessionId,
+        event: { type: "content_block_start", content_block: { type: "text", text: "" } },
+      });
+      for (const chunk of reply.match(/[\s\S]{1,8}/g) || [reply]) {
         write({
           type: "stream_event",
           session_id: sessionId,

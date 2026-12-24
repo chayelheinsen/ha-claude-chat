@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  createTurnAccumulator,
   parseClaudeEvent,
   permissionAllowPayload,
   permissionDenyPayload,
@@ -49,6 +50,55 @@ describe("parseClaudeEvent", () => {
     matchObject(result[0], { kind: "tool_result", toolId: "t1", toolOutput: "ok" });
     matchObject(permission[0], { kind: "permission", requestId: "req1", toolName: "Bash" });
     matchObject(done[0], { kind: "result", resultText: "Done" });
+  });
+
+  it("reads text block starts and completed thinking blocks", () => {
+    const start = parseClaudeEvent({
+      type: "stream_event",
+      event: { type: "content_block_start", content_block: { type: "text", text: "" } },
+    });
+    const thinking = parseClaudeEvent({
+      type: "assistant",
+      message: { content: [{ type: "thinking", thinking: "Plan it" }] },
+    });
+    matchObject(start[0], { kind: "text_start" });
+    matchObject(thinking[0], { kind: "thinking", text: "Plan it" });
+  });
+});
+
+describe("createTurnAccumulator", () => {
+  it("inserts paragraph breaks between text blocks and skips duplicate completed blocks", () => {
+    const turn = createTurnAccumulator();
+    const events = [
+      { kind: "thinking_delta", text: "Planning the reply." },
+      { kind: "text_start" },
+      { kind: "text_delta", text: "first." },
+      { kind: "tool_use", toolId: "t1", toolName: "Bash" },
+      { kind: "text_start" },
+      { kind: "text_delta", text: "All four ran" },
+      { kind: "thinking", text: "Planning the reply." },
+      { kind: "assistant", text: "first." },
+      { kind: "assistant", text: "All four ran" },
+    ];
+    for (const event of events) {
+      turn.apply(event);
+    }
+    const snapshot = turn.snapshot();
+    assert.equal(snapshot.thinking, "Planning the reply.");
+    assert.equal(snapshot.text, "first.\n\nAll four ran");
+    assert.equal(snapshot.text.includes("first.All four"), false);
+  });
+
+  it("joins completed assistant text blocks when partial streaming is unavailable", () => {
+    const turn = createTurnAccumulator();
+    turn.apply({ kind: "assistant", text: "first." });
+    turn.apply({ kind: "tool_use", toolId: "t1", toolName: "Read" });
+    turn.apply({ kind: "assistant", text: "All four ran" });
+    turn.apply({ kind: "thinking", text: "Considering the request." });
+    turn.apply({ kind: "thinking", text: "Considering the request." });
+    const snapshot = turn.snapshot();
+    assert.equal(snapshot.text, "first.\n\nAll four ran");
+    assert.equal(snapshot.thinking, "Considering the request.");
   });
 });
 

@@ -10,9 +10,9 @@ The app runs the official `claude` CLI in streaming JSON mode and serves the UI 
 
 - Mobile-first layout for iPhone: full-height chat, safe-area padding, large tap targets, and a composer that stays above the keyboard
 - Streaming Markdown replies, with a Copy button on code blocks
-- Collapsible tool cards and inline Allow / Deny prompts when Claude asks to run a command or edit a file
+- Compact tool rows and inline Allow / Deny prompts if Claude Code still asks to run a command or edit a file
 - Session drawer to start, switch, rename, delete, and resume chats after an app restart
-- Permission mode selector: Ask, Edit, or Plan
+- Claude Code runs in `auto` permission mode, with background safety checks instead of Ask / Edit / Plan selectors
 - Stop button for an in-flight reply
 - Empty-state shortcuts for common Home Assistant questions, such as checking config, logs, and automations
 - Light and dark themes that follow the system setting
@@ -56,9 +56,8 @@ Copy the token into the app option **Claude OAuth token**. The app exports it as
 | `oauth_token` | empty | Optional `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. |
 | `working_dir` | `/homeassistant` | Directory Claude Code uses as its workspace. |
 | `default_model` | empty | Optional model alias or full name, such as `sonnet`. Empty uses the CLI default. |
-| `permission_mode` | `default` | `default` asks before tools, `acceptEdits` auto-approves file edits, `plan` stays in planning mode. |
 
-Permission mode can also be changed from the chat header.
+Claude Code starts with `--permission-mode auto`. If a tool still needs a decision, the chat shows an inline Allow / Deny card.
 
 Home Assistant configuration is mounted at `/homeassistant`. The app also maps `/share`, `/media`, `/ssl` (read-only), and `/backup` (read-only). Claude can call the Supervisor and Home Assistant APIs with the app's Supervisor token.
 

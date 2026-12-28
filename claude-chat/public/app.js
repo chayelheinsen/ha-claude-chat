@@ -3,6 +3,8 @@
   const input = document.getElementById("input");
   const composer = document.getElementById("composer");
   const sendBtn = document.getElementById("sendBtn");
+  const steerBtn = document.getElementById("steerBtn");
+  const queueTray = document.getElementById("queueTray");
   const stopBtn = document.getElementById("stopBtn");
   const newChatBtn = document.getElementById("newChatBtn");
   const menuBtn = document.getElementById("menuBtn");
@@ -32,6 +34,10 @@
     streaming: false,
     stickToBottom: true,
   };
+
+  function queuedItems() {
+    return state.session?.queue || [];
+  }
 
   let socket = null;
   let reconnectTimer = null;
@@ -100,6 +106,9 @@
       state.session = event.session;
       state.sessions = event.sessions || state.sessions;
       state.activeSessionId = event.session?.id || state.activeSessionId;
+      if (typeof event.streaming === "boolean") {
+        state.streaming = event.streaming;
+      }
       renderAll();
       return;
     }
@@ -147,7 +156,7 @@
       return;
     }
     if (event.type === "turn_end") {
-      state.streaming = false;
+      state.streaming = Boolean(event.streaming);
       state.session = event.session;
       if (event.error) showToast(event.error);
       renderAll();
@@ -172,10 +181,51 @@
   function renderAll() {
     sessionTitle.textContent = state.session?.title || "Claude Chat";
     stopBtn.classList.toggle("hidden", !state.streaming);
-    sendBtn.disabled = state.streaming;
+    sendBtn.disabled = false;
+    sendBtn.textContent = state.streaming ? "Queue" : "Send";
+    sendBtn.setAttribute("aria-label", state.streaming ? "Queue" : "Send");
+    input.disabled = false;
+    renderSteerButton();
+    renderQueue();
     renderAuth();
     renderSessions();
     renderTranscript();
+  }
+
+  function renderSteerButton() {
+    const show = state.streaming && Boolean(input.value.trim());
+    steerBtn.classList.toggle("hidden", !show);
+  }
+
+  function renderQueue() {
+    const items = queuedItems();
+    if (!items.length) {
+      queueTray.classList.add("hidden");
+      queueTray.innerHTML = "";
+      return;
+    }
+    queueTray.classList.remove("hidden");
+    const paused = Boolean(state.session?.queuePaused) && !state.streaming;
+    queueTray.innerHTML =
+      (paused ? '<div class="queue-paused">Queue paused. Steer a message or send another to continue.</div>' : "") +
+      items
+        .map(function (item) {
+          return (
+            '<div class="queue-chip" data-queue-id="' +
+            escapeHtml(item.id) +
+            '"><div class="queue-text"></div>' +
+            '<button type="button" class="queue-steer" data-steer="' +
+            escapeHtml(item.id) +
+            '">Steer</button>' +
+            '<button type="button" class="queue-remove" data-remove="' +
+            escapeHtml(item.id) +
+            '" aria-label="Remove queued message">×</button></div>'
+          );
+        })
+        .join("");
+    Array.prototype.forEach.call(queueTray.querySelectorAll(".queue-chip"), function (chip, index) {
+      chip.querySelector(".queue-text").textContent = items[index].text;
+    });
   }
 
   function renderAuth() {
@@ -404,22 +454,50 @@
     }
   });
 
-  composer.addEventListener("submit", function (event) {
-    event.preventDefault();
+  function submitComposer(mode) {
     const text = input.value.trim();
-    if (!text || state.streaming) return;
-    state.streaming = true;
-    stopBtn.classList.remove("hidden");
-    sendBtn.disabled = true;
-    setStatus("Working…", "working");
-    send({ type: "send", sessionId: state.activeSessionId, text: text });
+    if (!text) return;
+    if (!state.streaming) {
+      state.streaming = true;
+      stopBtn.classList.remove("hidden");
+      setStatus("Working…", "working");
+    }
+    send({
+      type: "send",
+      sessionId: state.activeSessionId,
+      text: text,
+      mode: mode || "queue",
+    });
     input.value = "";
     input.style.height = "44px";
+    renderSteerButton();
+  }
+
+  composer.addEventListener("submit", function (event) {
+    event.preventDefault();
+    submitComposer("queue");
+  });
+
+  steerBtn.addEventListener("click", function () {
+    submitComposer("steer");
+  });
+
+  queueTray.addEventListener("click", function (event) {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const steerId = target.getAttribute("data-steer");
+    const removeId = target.getAttribute("data-remove");
+    if (steerId) {
+      send({ type: "steer_queue", sessionId: state.activeSessionId, queueId: steerId });
+    } else if (removeId) {
+      send({ type: "cancel_queue", sessionId: state.activeSessionId, queueId: removeId });
+    }
   });
 
   input.addEventListener("input", function () {
     input.style.height = "44px";
     input.style.height = Math.min(input.scrollHeight, 140) + "px";
+    renderSteerButton();
   });
 
   input.addEventListener("keydown", function (event) {

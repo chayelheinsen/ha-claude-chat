@@ -181,8 +181,9 @@ if (args[0] === "auth" && args[1] === "login") {
         });
         return;
       }
-      if (text.includes("SLOW")) {
+      if (text.includes("SLOW") || text.includes("DELAY")) {
         let n = 0;
+        const finishAfter = text.includes("DELAY") ? 20 : 0;
         slowTimer = setInterval(() => {
           n += 1;
           write({
@@ -193,6 +194,11 @@ if (args[0] === "auth" && args[1] === "login") {
               delta: { type: "text_delta", text: `tick${n} ` },
             },
           });
+          if (finishAfter && n >= finishAfter) {
+            clearInterval(slowTimer);
+            slowTimer = null;
+            finish(`Hello from mock: ${text}`);
+          }
         }, 40);
         return;
       }

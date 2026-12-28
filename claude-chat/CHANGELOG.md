@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Keep the composer available while Claude is working, and queue follow-up messages on the server.
+- Steer mid-turn by interrupting the active Claude Code turn and sending the new message on the same session.
+- Show queued messages above the composer, with Steer and remove actions, and keep Stop from auto-dispatching the queue.
+
 ## 1.0.2
 
 - Render GitHub-style Markdown tables in chat replies, including on a phone.

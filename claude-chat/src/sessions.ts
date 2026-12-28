@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { ChatMessage, SessionRecord, SessionSummary } from "./types.js";
+import type { ChatMessage, QueuedMessage, SessionRecord, SessionSummary } from "./types.js";
 
 interface SessionFile {
   activeSessionId: string | null;
@@ -25,7 +25,7 @@ export class SessionStore {
       const parsed = JSON.parse(readFileSync(this.filePath, "utf8")) as SessionFile;
       return {
         activeSessionId: parsed.activeSessionId ?? null,
-        sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+        sessions: Array.isArray(parsed.sessions) ? parsed.sessions.map((session) => this.normalize(session)) : [],
       };
     } catch {
       return { activeSessionId: null, sessions: [] };
@@ -67,6 +67,8 @@ export class SessionStore {
       createdAt: now,
       updatedAt: now,
       messages: [],
+      queue: [],
+      queuePaused: false,
     };
     this.data.sessions.unshift(session);
     this.data.activeSessionId = session.id;
@@ -151,6 +153,67 @@ export class SessionStore {
     }
     session.updatedAt = new Date().toISOString();
     this.save();
+  }
+
+  enqueue(id: string, text: string): QueuedMessage | undefined {
+    const session = this.get(id);
+    if (!session) {
+      return undefined;
+    }
+    const item: QueuedMessage = {
+      id: randomUUID(),
+      text,
+      createdAt: new Date().toISOString(),
+    };
+    session.queue.push(item);
+    session.updatedAt = item.createdAt;
+    this.save();
+    return item;
+  }
+
+  removeQueued(id: string, queueId: string): QueuedMessage | undefined {
+    const session = this.get(id);
+    if (!session) {
+      return undefined;
+    }
+    const index = session.queue.findIndex((item) => item.id === queueId);
+    if (index < 0) {
+      return undefined;
+    }
+    const [removed] = session.queue.splice(index, 1);
+    session.updatedAt = new Date().toISOString();
+    this.save();
+    return removed;
+  }
+
+  shiftQueued(id: string): QueuedMessage | undefined {
+    const session = this.get(id);
+    if (!session || !session.queue.length) {
+      return undefined;
+    }
+    const next = session.queue.shift();
+    session.updatedAt = new Date().toISOString();
+    this.save();
+    return next;
+  }
+
+  setQueuePaused(id: string, paused: boolean): void {
+    const session = this.get(id);
+    if (!session || session.queuePaused === paused) {
+      return;
+    }
+    session.queuePaused = paused;
+    session.updatedAt = new Date().toISOString();
+    this.save();
+  }
+
+  private normalize(session: SessionRecord): SessionRecord {
+    return {
+      ...session,
+      messages: Array.isArray(session.messages) ? session.messages : [],
+      queue: Array.isArray(session.queue) ? session.queue : [],
+      queuePaused: Boolean(session.queuePaused),
+    };
   }
 
   private toSummary(session: SessionRecord): SessionSummary {

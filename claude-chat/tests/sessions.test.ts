@@ -19,11 +19,15 @@ describe("SessionStore", () => {
     assert.equal(store.get(created.id)?.title, "Check HA config");
     store.rename(created.id, "Config check");
     store.setClaudeSessionId(created.id, "claude-session-1");
+    store.enqueue(created.id, "Follow up after this");
+    store.setQueuePaused(created.id, true);
 
     const reloaded = new SessionStore(file);
     const session = reloaded.get(created.id);
     assert.equal(session?.title, "Config check");
     assert.equal(session?.claudeSessionId, "claude-session-1");
+    assert.equal(session?.queue[0]?.text, "Follow up after this");
+    assert.equal(session?.queuePaused, true);
     assert.equal(reloaded.getActiveId(), created.id);
 
     reloaded.delete(created.id);

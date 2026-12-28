@@ -23,6 +23,7 @@ import type {
   PermissionMode,
   ServerEvent,
   SessionRecord,
+  SubmitMode,
   ToolCard,
 } from "./types.js";
 
@@ -50,6 +51,11 @@ interface TurnState {
   assistantId: string;
   process: ClaudeProcess;
   accumulator: ReturnType<typeof createTurnAccumulator>;
+}
+
+interface PendingSteer {
+  sessionId: string;
+  text: string;
 }
 
 export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): Promise<ChatServer> {
@@ -84,6 +90,9 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
 
   const sockets = new Set<WebSocket>();
   let turn: TurnState | null = null;
+  let pendingSteer: PendingSteer | null = null;
+  let haltDispatch = false;
+  let turnWaiters: Array<() => void> = [];
   const processes = new Map<string, ClaudeProcess>();
 
   const broadcast = (event: ServerEvent) => {
@@ -109,6 +118,40 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       workingDir: config.options.workingDir,
     };
   };
+
+  const broadcastSession = (session: SessionRecord) => {
+    broadcast({
+      type: "session",
+      session,
+      sessions: store.list(),
+      streaming: turn !== null,
+    });
+  };
+
+  const notifyTurnWaiters = () => {
+    const waiters = turnWaiters;
+    turnWaiters = [];
+    for (const waiter of waiters) {
+      waiter();
+    }
+  };
+
+  const waitForTurnIdle = (timeoutMs = 2500) =>
+    new Promise<void>((resolve) => {
+      if (!turn) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        turnWaiters = turnWaiters.filter((waiter) => waiter !== onIdle);
+        resolve();
+      }, timeoutMs);
+      const onIdle = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      turnWaiters.push(onIdle);
+    });
 
   auth.onChange((status) => broadcast({ type: "auth", auth: status }));
 
@@ -227,16 +270,10 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
             });
           }
         }
-        const finished = store.get(sessionId);
-        turn = null;
-        if (finished) {
-          broadcast({
-            type: "turn_end",
-            sessionId,
-            session: finished,
-            error: event.isError ? event.resultText || "Claude returned an error" : undefined,
-          });
-        }
+        finishTurn(sessionId, {
+          clean: !event.isError,
+          error: event.isError ? event.resultText || "Claude returned an error" : undefined,
+        });
       }
     }
   };
@@ -247,7 +284,7 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       return existing;
     }
     const cwd = existsSync(config.options.workingDir) ? config.options.workingDir : process.cwd();
-    const proc = new ClaudeProcess(
+    const proc: ClaudeProcess = new ClaudeProcess(
       {
         claudeBin: config.claudeBin,
         cwd,
@@ -260,13 +297,11 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       },
       (events) => handleClaudeEvents(session.id, events),
       () => {
-        processes.delete(session.id);
-        if (turn?.sessionId === session.id) {
-          const finished = store.get(session.id);
-          turn = null;
-          if (finished) {
-            broadcast({ type: "turn_end", sessionId: session.id, session: finished });
-          }
+        if (processes.get(session.id) === proc) {
+          processes.delete(session.id);
+        }
+        if (turn?.process === proc) {
+          finishTurn(session.id, { clean: false, error: "Claude Code stopped" });
         }
       },
     );
@@ -275,29 +310,21 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
     return proc;
   };
 
-  const sendMessage = async (sessionId: string | undefined, text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      return;
-    }
-    if (turn) {
-      broadcast({ type: "error", message: "Wait for the current reply to finish, or tap Stop." });
-      return;
-    }
-    const authStatus = await auth.status();
-    if (!authStatus.loggedIn) {
-      broadcast({ type: "error", message: "Sign in with your Claude subscription first." });
-      return;
-    }
+  const resolveSession = (sessionId: string | undefined): SessionRecord => {
     let session = sessionId ? store.get(sessionId) : store.getActive();
     if (!session) {
       session = store.create();
     }
     store.setActive(session.id);
+    return store.get(session.id)!;
+  };
+
+  const startTurn = (session: SessionRecord, text: string) => {
+    store.setQueuePaused(session.id, false);
     store.appendMessage(session.id, {
       id: randomUUID(),
       role: "user",
-      text: trimmed,
+      text,
       createdAt: new Date().toISOString(),
     });
     const assistant: ChatMessage = {
@@ -309,24 +336,141 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       createdAt: new Date().toISOString(),
     };
     store.appendMessage(session.id, assistant);
-    const proc = getProcess(session);
+    const latest = store.get(session.id)!;
+    const proc = getProcess(latest);
     turn = {
-      sessionId: session.id,
+      sessionId: latest.id,
       assistantId: assistant.id,
       process: proc,
       accumulator: createTurnAccumulator(),
     };
-    broadcast({
-      type: "session",
-      session: store.get(session.id)!,
-      sessions: store.list(),
-    });
+    broadcastSession(store.get(latest.id)!);
     try {
-      proc.sendUser(trimmed);
+      proc.sendUser(text);
     } catch (error) {
-      turn = null;
-      broadcast({ type: "error", message: (error as Error).message });
+      finishTurn(latest.id, { clean: false, error: (error as Error).message });
     }
+  };
+
+  const dispatchQueued = (sessionId: string) => {
+    const session = store.get(sessionId);
+    if (!session || session.queuePaused || turn) {
+      return;
+    }
+    const next = store.shiftQueued(sessionId);
+    if (!next) {
+      return;
+    }
+    startTurn(store.get(sessionId)!, next.text);
+  };
+
+  const finishTurn = (sessionId: string, options: { clean: boolean; error?: string }) => {
+    if (!turn || turn.sessionId !== sessionId) {
+      return;
+    }
+    turn.process.cancelAbortFallback();
+    turn = null;
+    const finished = store.get(sessionId);
+    const halted = haltDispatch;
+    haltDispatch = false;
+    if (pendingSteer) {
+      const steer = pendingSteer;
+      pendingSteer = null;
+      const steerSession = store.get(steer.sessionId);
+      if (steerSession) {
+        startTurn(steerSession, steer.text);
+      }
+    } else if (options.clean && !halted) {
+      dispatchQueued(sessionId);
+    }
+    if (finished) {
+      broadcast({
+        type: "turn_end",
+        sessionId,
+        session: store.get(sessionId) ?? finished,
+        error: options.error,
+        streaming: turn !== null,
+      });
+    }
+    notifyTurnWaiters();
+  };
+
+  const interruptActiveTurn = async () => {
+    if (!turn) {
+      return;
+    }
+    const active = turn;
+    active.process.abort();
+    await waitForTurnIdle();
+    if (turn === active) {
+      active.process.stop();
+      if (processes.get(active.sessionId) === active.process) {
+        processes.delete(active.sessionId);
+      }
+      finishTurn(active.sessionId, { clean: false });
+    }
+  };
+
+  const sendMessage = async (sessionId: string | undefined, text: string, mode: SubmitMode = "queue") => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      return { ok: false as const, error: "Message is empty" };
+    }
+    const authStatus = await auth.status();
+    if (!authStatus.loggedIn) {
+      broadcast({ type: "error", message: "Sign in with your Claude subscription first." });
+      return { ok: false as const, error: "Sign in with your Claude subscription first." };
+    }
+    const session = resolveSession(sessionId);
+    if (turn && mode !== "steer") {
+      const queued = store.enqueue(session.id, trimmed);
+      const updated = store.get(session.id)!;
+      broadcastSession(updated);
+      return { ok: true as const, queued: true as const, item: queued, session: updated };
+    }
+    if (turn && mode === "steer") {
+      pendingSteer = { sessionId: session.id, text: trimmed };
+      await interruptActiveTurn();
+      if (pendingSteer) {
+        const steer = pendingSteer;
+        pendingSteer = null;
+        const steerSession = store.get(steer.sessionId);
+        if (steerSession) {
+          startTurn(steerSession, steer.text);
+        }
+      }
+      return { ok: true as const, queued: false as const, session: store.get(session.id)! };
+    }
+    startTurn(session, trimmed);
+    return { ok: true as const, queued: false as const, session: store.get(session.id)! };
+  };
+
+  const cancelQueued = (sessionId: string | undefined, queueId: string) => {
+    const session = sessionId ? store.get(sessionId) : store.getActive();
+    if (!session) {
+      return { ok: false as const, error: "Session not found" };
+    }
+    const removed = store.removeQueued(session.id, queueId);
+    if (!removed) {
+      return { ok: false as const, error: "Queued message not found" };
+    }
+    const updated = store.get(session.id)!;
+    broadcastSession(updated);
+    return { ok: true as const, session: updated };
+  };
+
+  const steerQueued = async (sessionId: string | undefined, queueId: string) => {
+    const session = sessionId ? store.get(sessionId) : store.getActive();
+    if (!session) {
+      return { ok: false as const, error: "Session not found" };
+    }
+    const item = session.queue.find((entry) => entry.id === queueId);
+    if (!item) {
+      return { ok: false as const, error: "Queued message not found" };
+    }
+    store.removeQueued(session.id, queueId);
+    broadcastSession(store.get(session.id)!);
+    return sendMessage(session.id, item.text, "steer");
   };
 
   const handleClientEvent = async (event: ClientEvent) => {
@@ -335,11 +479,32 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
         broadcast(await snapshot());
         break;
       case "send":
-        await sendMessage(event.sessionId, event.text);
+        await sendMessage(event.sessionId, event.text, event.mode === "steer" ? "steer" : "queue");
         break;
       case "abort": {
+        pendingSteer = null;
+        haltDispatch = true;
         if (turn) {
+          store.setQueuePaused(turn.sessionId, true);
+          const paused = store.get(turn.sessionId);
+          if (paused) {
+            broadcastSession(paused);
+          }
           turn.process.abort();
+        }
+        break;
+      }
+      case "cancel_queue": {
+        const result = cancelQueued(event.sessionId, event.queueId);
+        if (!result.ok) {
+          broadcast({ type: "error", message: result.error });
+        }
+        break;
+      }
+      case "steer_queue": {
+        const result = await steerQueued(event.sessionId, event.queueId);
+        if (!result.ok) {
+          broadcast({ type: "error", message: result.error });
         }
         break;
       }
@@ -356,7 +521,7 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
           });
           const session = store.get(turn.sessionId);
           if (session) {
-            broadcast({ type: "session", session, sessions: store.list() });
+            broadcastSession(session);
           }
         }
         break;
@@ -364,19 +529,19 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       case "switch_session": {
         const session = store.setActive(event.sessionId);
         if (session) {
-          broadcast({ type: "session", session, sessions: store.list() });
+          broadcastSession(session);
         }
         break;
       }
       case "new_session": {
         const session = store.create();
-        broadcast({ type: "session", session, sessions: store.list() });
+        broadcastSession(session);
         break;
       }
       case "rename_session": {
         const session = store.rename(event.sessionId, event.title);
         if (session) {
-          broadcast({ type: "session", session, sessions: store.list() });
+          broadcastSession(session);
         }
         break;
       }
@@ -477,6 +642,16 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       return;
     }
 
+    if (path === "/api/messages" && method === "POST") {
+      const body = await readJson(req);
+      const text = typeof body.text === "string" ? body.text : "";
+      const sessionId = typeof body.sessionId === "string" ? body.sessionId : undefined;
+      const mode = body.mode === "steer" ? "steer" : "queue";
+      const result = await sendMessage(sessionId, text, mode);
+      json(res, result.ok ? 200 : 400, result);
+      return;
+    }
+
     const sessionMatch = path.match(/^\/api\/sessions\/([^/]+)$/);
     if (sessionMatch && method === "GET") {
       const session = store.get(sessionMatch[1]);
@@ -503,6 +678,34 @@ export async function createChatServer(overrides: Partial<RuntimeConfig> = {}): 
       processes.delete(sessionMatch[1]);
       const ok = store.delete(sessionMatch[1]);
       json(res, ok ? 200 : 404, { ok });
+      return;
+    }
+
+    const messageMatch = path.match(/^\/api\/sessions\/([^/]+)\/messages$/);
+    if (messageMatch && method === "POST") {
+      const body = await readJson(req);
+      const text = typeof body.text === "string" ? body.text : "";
+      const mode = body.mode === "steer" ? "steer" : "queue";
+      if (!store.get(messageMatch[1])) {
+        json(res, 404, { error: "Session not found" });
+        return;
+      }
+      const result = await sendMessage(messageMatch[1], text, mode);
+      json(res, result.ok ? 200 : 400, result);
+      return;
+    }
+
+    const queueMatch = path.match(/^\/api\/sessions\/([^/]+)\/queue\/([^/]+)$/);
+    if (queueMatch && method === "DELETE") {
+      const result = cancelQueued(queueMatch[1], queueMatch[2]);
+      json(res, result.ok ? 200 : 404, result);
+      return;
+    }
+
+    const steerMatch = path.match(/^\/api\/sessions\/([^/]+)\/queue\/([^/]+)\/steer$/);
+    if (steerMatch && method === "POST") {
+      const result = await steerQueued(steerMatch[1], steerMatch[2]);
+      json(res, result.ok ? 200 : 404, result);
       return;
     }
 

@@ -10,6 +10,7 @@ This app runs the official `claude` CLI with your Claude Pro, Max, or Ultra subs
 - Streaming replies, compact tool rows, and Allow / Deny prompts if Claude Code asks
 - Claude Code auto permission mode
 - Session history that resumes after a restart
+- Queue follow-ups while Claude is working, or Steer to interrupt and send a new direction
 - Subscription sign-in from the chat UI, or an optional `claude setup-token` value
 
 ## Install

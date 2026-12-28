@@ -13,7 +13,8 @@ The app runs the official `claude` CLI in streaming JSON mode and serves the UI 
 - Compact tool rows and inline Allow / Deny prompts if Claude Code still asks to run a command or edit a file
 - Session drawer to start, switch, rename, delete, and resume chats after an app restart
 - Claude Code runs in `auto` permission mode, with background safety checks instead of Ask / Edit / Plan selectors
-- Stop button for an in-flight reply
+- Queue follow-up messages while Claude is working, or Steer to interrupt and redirect the current turn
+- Stop button for an in-flight reply; queued messages stay paused until you send or steer
 - Empty-state shortcuts for common Home Assistant questions, such as checking config, logs, and automations
 - Light and dark themes that follow the system setting
 

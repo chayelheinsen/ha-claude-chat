@@ -30,6 +30,14 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export interface QueuedMessage {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+
+export type SubmitMode = "queue" | "steer";
+
 export interface SessionRecord {
   id: string;
   claudeSessionId: string | null;
@@ -37,6 +45,8 @@ export interface SessionRecord {
   createdAt: string;
   updatedAt: string;
   messages: ChatMessage[];
+  queue: QueuedMessage[];
+  queuePaused: boolean;
 }
 
 export interface SessionSummary {
@@ -66,8 +76,10 @@ export interface AppOptions {
 
 export type ClientEvent =
   | { type: "hello" }
-  | { type: "send"; sessionId?: string; text: string }
+  | { type: "send"; sessionId?: string; text: string; mode?: SubmitMode }
   | { type: "abort"; sessionId?: string }
+  | { type: "cancel_queue"; sessionId?: string; queueId: string }
+  | { type: "steer_queue"; sessionId?: string; queueId: string }
   | { type: "permission"; requestId: string; behavior: "allow" | "deny" }
   | { type: "switch_session"; sessionId: string }
   | { type: "new_session" }
@@ -85,7 +97,7 @@ export type ServerEvent =
       streaming: boolean;
       workingDir: string;
     }
-  | { type: "session"; session: SessionRecord; sessions: SessionSummary[] }
+  | { type: "session"; session: SessionRecord; sessions: SessionSummary[]; streaming: boolean }
   | { type: "delta"; sessionId: string; messageId: string; text: string }
   | { type: "thinking"; sessionId: string; messageId: string; text: string }
   | { type: "status"; sessionId: string; text: string }
@@ -97,6 +109,6 @@ export type ServerEvent =
       messageId: string;
       permission: PermissionCard;
     }
-  | { type: "turn_end"; sessionId: string; session: SessionRecord; error?: string }
+  | { type: "turn_end"; sessionId: string; session: SessionRecord; error?: string; streaming: boolean }
   | { type: "auth"; auth: AuthStatus }
   | { type: "error"; message: string };

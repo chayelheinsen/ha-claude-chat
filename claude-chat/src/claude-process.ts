@@ -29,6 +29,8 @@ export class ClaudeProcess {
   private parser = new JsonlParser();
   private pendingPermissions = new Map<string, unknown>();
   private closed = false;
+  private abortTimer: ReturnType<typeof setTimeout> | null = null;
+  private interruptPending = false;
 
   constructor(
     private readonly options: ClaudeProcessOptions,
@@ -67,6 +69,7 @@ export class ClaudeProcess {
     child.stdout.on("data", (chunk: Buffer) => {
       const events = this.parser.push(chunk.toString("utf8")).flatMap((item) => parseClaudeEvent(item));
       this.capturePermissions(events);
+      this.noteTurnEvents(events);
       if (events.length) {
         this.onEvents(events);
       }
@@ -88,11 +91,14 @@ export class ClaudeProcess {
       }
       this.child = null;
       this.closed = true;
+      this.clearAbortTimer();
       this.onExit(code);
     });
   }
 
   sendUser(text: string): void {
+    this.clearAbortTimer();
+    this.interruptPending = false;
     this.write(userTurnPayload(text));
   }
 
@@ -121,18 +127,27 @@ export class ClaudeProcess {
     for (const requestId of [...this.pendingPermissions.keys()]) {
       this.answerPermission(requestId, "deny");
     }
-    if (this.running) {
-      this.write(interruptPayload(randomUUID()));
-      setTimeout(() => {
-        if (this.child && !this.closed) {
-          this.child.kill("SIGINT");
-        }
-      }, 1500);
+    if (!this.running) {
+      return;
     }
+    this.interruptPending = true;
+    this.write(interruptPayload(randomUUID()));
+    this.clearAbortTimer();
+    this.abortTimer = setTimeout(() => {
+      if (this.child && !this.closed) {
+        this.child.kill("SIGINT");
+      }
+    }, 1500);
+  }
+
+  cancelAbortFallback(): void {
+    this.clearAbortTimer();
+    this.interruptPending = false;
   }
 
   stop(): void {
     this.closed = true;
+    this.clearAbortTimer();
     if (this.child) {
       this.child.kill("SIGTERM");
       this.child = null;
@@ -148,6 +163,26 @@ export class ClaudeProcess {
       if (event.kind === "permission" && event.requestId) {
         this.pendingPermissions.set(event.requestId, event.toolInput ?? {});
       }
+    }
+  }
+
+  private noteTurnEvents(events: ParsedStreamEvent[]): void {
+    for (const event of events) {
+      if (event.kind === "init") {
+        // Later turns can acknowledge an interrupt that arrived before init and then ignore it.
+        if (this.interruptPending && this.running) {
+          this.write(interruptPayload(randomUUID()));
+        }
+      } else if (event.kind === "result") {
+        this.cancelAbortFallback();
+      }
+    }
+  }
+
+  private clearAbortTimer(): void {
+    if (this.abortTimer) {
+      clearTimeout(this.abortTimer);
+      this.abortTimer = null;
     }
   }
 

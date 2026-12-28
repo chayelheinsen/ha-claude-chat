@@ -55,7 +55,9 @@ Claude Code starts in **auto** mode (`--permission-mode auto`). There is no Ask 
 - The session button opens the chat drawer. From there you can switch, rename, or delete a chat.
 - **New chat** starts a fresh Claude Code session.
 - Sessions resume with `claude --resume` after you leave a chat or restart the app.
-- While Claude is working, **Stop** cancels the current turn.
+- The composer stays available while Claude is working. **Send** queues a follow-up, and **Steer** interrupts the current turn and sends that message on the same session.
+- Queued messages stay on the server, so they are still there if the phone app reconnects. Each queued chip has **Steer** and **×**.
+- While Claude is working, **Stop** cancels the current turn and leaves queued messages paused. Send or Steer a message to continue.
 - Claude Code runs in auto mode. If it still asks to run a tool, tap **Allow** or **Deny**.
 - Code blocks have a **Copy** button.
 - On a new chat, the empty state offers **Check HA config**, **Check recent HA logs**, and **Review my automations**.
@@ -67,7 +69,7 @@ Home Assistant configuration is mounted at `/homeassistant`. Claude can also rea
 | Path | Contents |
 | --- | --- |
 | `/data/home/.claude` | Claude Code credentials and session transcripts |
-| `/data/sessions.json` | Chat titles, message history, and session metadata |
+| `/data/sessions.json` | Chat titles, message history, queued follow-ups, and session metadata |
 
 ## Troubleshooting
 

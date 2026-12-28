@@ -52,15 +52,19 @@
 
       <div id="statusToast" class="toast hidden"></div>
 
-      <form id="composer" class="composer">
-        <textarea
-          id="input"
-          rows="1"
-          placeholder="Message Claude…"
-          enterkeyhint="send"
-        ></textarea>
-        <button id="sendBtn" class="send-btn" type="submit" aria-label="Send">Send</button>
-      </form>
+      <div class="composer-stack">
+        <div id="queueTray" class="queue-tray hidden" aria-live="polite"></div>
+        <form id="composer" class="composer">
+          <textarea
+            id="input"
+            rows="1"
+            placeholder="Message Claude…"
+            enterkeyhint="send"
+          ></textarea>
+          <button id="steerBtn" class="steer-btn hidden" type="button" aria-label="Steer">Steer</button>
+          <button id="sendBtn" class="send-btn" type="submit" aria-label="Send">Send</button>
+        </form>
+      </div>
     </div>
 
     <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">

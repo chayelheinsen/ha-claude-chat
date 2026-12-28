@@ -123,6 +123,9 @@ body {
 .icon-btn,
 .text-btn,
 .send-btn,
+.steer-btn,
+.queue-steer,
+.queue-remove,
 .stop-btn,
 .session-item,
 .copy-btn,
@@ -157,6 +160,9 @@ body {
 .icon-btn,
 .text-btn,
 .send-btn,
+.steer-btn,
+.queue-steer,
+.queue-remove,
 .stop-btn,
 .copy-btn,
 .perm-btn {
@@ -165,6 +171,7 @@ body {
 
 .text-btn,
 .send-btn,
+.steer-btn,
 .stop-btn {
   padding: 0 12px;
 }
@@ -177,6 +184,13 @@ body {
 
 .send-btn:disabled {
   opacity: 0.55;
+}
+
+.steer-btn {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  color: var(--text);
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
 }
 
 .stop-btn {
@@ -410,12 +424,72 @@ body {
   border-bottom: 0;
 }
 
+.composer-stack {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.queue-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 0;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.queue-paused {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 4px;
+}
+
+.queue-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.queue-text {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.queue-steer,
+.queue-remove {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.queue-steer {
+  color: var(--accent);
+}
+
+.queue-remove {
+  color: var(--muted);
+  font-size: 18px;
+}
+
 .composer {
   display: flex;
   gap: 8px;
   padding: 8px 8px calc(8px + var(--safe-bottom));
   background: var(--panel);
-  border-top: 1px solid var(--line);
 }
 
 .composer textarea {
@@ -549,7 +623,7 @@ body {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 84px;
+  bottom: 108px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;

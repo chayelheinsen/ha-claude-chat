@@ -64,6 +64,39 @@ describe("parseClaudeEvent", () => {
     matchObject(start[0], { kind: "text_start" });
     matchObject(thinking[0], { kind: "thinking", text: "Plan it" });
   });
+
+  it("maps stream status events to short labels and never leaks raw field names", () => {
+    matchObject(parseClaudeEvent({ type: "system", subtype: "thinking_tokens", estimated_tokens: 42 })[0], {
+      kind: "status",
+      text: "Thinking…",
+    });
+    matchObject(parseClaudeEvent({ type: "system", subtype: "status", status: "compacting" })[0], {
+      kind: "status",
+      text: "Compacting…",
+    });
+    matchObject(parseClaudeEvent({ type: "system", subtype: "status", status: "requesting" })[0], {
+      kind: "status",
+      text: "Working…",
+    });
+    matchObject(parseClaudeEvent({ type: "tool_progress", tool_name: "Bash" })[0], {
+      kind: "status",
+      text: "Running Bash…",
+    });
+    matchObject(parseClaudeEvent({ type: "system", subtype: "api_retry", attempt: 2, error: "timeout" })[0], {
+      kind: "status",
+      text: "API timeout, retry 2",
+    });
+    const unknown = parseClaudeEvent({ type: "system", subtype: "mystery_progress" })[0];
+    matchObject(unknown, { kind: "status", text: "Working…" });
+    assert.equal(String(unknown.text).includes("mystery_progress"), false);
+    assert.equal(
+      parseClaudeEvent({ type: "system", subtype: "thinking_tokens" }).some((event) =>
+        String(event.text ?? "").includes("thinking_tokens"),
+      ),
+      false,
+    );
+    matchObject(parseClaudeEvent({ type: "system", subtype: "status", status: null })[0], { kind: "ignore" });
+  });
 });
 
 describe("createTurnAccumulator", () => {

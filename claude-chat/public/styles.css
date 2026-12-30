@@ -619,15 +619,15 @@ body {
   gap: 8px;
 }
 
-.toast {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 108px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px 12px;
+.status-strip {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+  padding: 8px 12px 0;
+}
+
+.status-strip.error {
+  color: var(--danger);
 }
 
 .error {

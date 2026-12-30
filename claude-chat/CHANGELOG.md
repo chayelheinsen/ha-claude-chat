@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- Keep the working status in the composer stack so it never covers the last lines of a reply.
+- Show short labels such as Thinking…, Writing…, and Running Bash… instead of raw Claude Code stream names like `thinking_tokens`.
+
 ## 1.0.3
 
 - Keep the composer available while Claude is working, and queue follow-up messages on the server.

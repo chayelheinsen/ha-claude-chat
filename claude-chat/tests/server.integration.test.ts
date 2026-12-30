@@ -80,6 +80,28 @@ describe("chat server integration", () => {
     }
   });
 
+  it("maps thinking token progress to a friendly status label", async () => {
+    const { server, baseUrl } = await startTestServer();
+    const ws = await openSocket(baseUrl);
+    const inbox = collect(ws);
+    try {
+      await inbox.waitForType("state");
+      ws.send(JSON.stringify({ type: "send", text: "SLOW thinking" }));
+      await waitFor(() => inbox.events.some((event) => event.type === "status"));
+      const statuses = inbox.events.filter((event) => event.type === "status");
+      assert.ok(statuses.some((event) => event.text === "Thinking…"));
+      assert.equal(
+        statuses.some((event) => String(event.text).includes("thinking_tokens")),
+        false,
+      );
+      ws.send(JSON.stringify({ type: "abort" }));
+      await inbox.waitForType("turn_end");
+    } finally {
+      ws.close();
+      await server.close();
+    }
+  });
+
   it("aborts a running turn", async () => {
     const { server, baseUrl } = await startTestServer();
     const ws = await openSocket(baseUrl);

@@ -58,6 +58,7 @@ Claude Code starts in **auto** mode (`--permission-mode auto`). There is no Ask 
 - The composer stays available while Claude is working. **Send** queues a follow-up, and **Steer** interrupts the current turn and sends that message on the same session.
 - Queued messages stay on the server, so they are still there if the phone app reconnects. Each queued chip has **Steer** and **×**.
 - While Claude is working, **Stop** cancels the current turn and leaves queued messages paused. Send or Steer a message to continue.
+- A short status line such as **Thinking…** or **Running Bash…** sits above the composer and does not cover the chat.
 - Claude Code runs in auto mode. If it still asks to run a tool, tap **Allow** or **Deny**.
 - Code blocks have a **Copy** button.
 - On a new chat, the empty state offers **Check HA config**, **Check recent HA logs**, and **Review my automations**.

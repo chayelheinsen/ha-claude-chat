@@ -182,6 +182,13 @@ if (args[0] === "auth" && args[1] === "login") {
         return;
       }
       if (text.includes("SLOW") || text.includes("DELAY")) {
+        write({
+          type: "system",
+          subtype: "thinking_tokens",
+          session_id: sessionId,
+          estimated_tokens: 42,
+          estimated_tokens_delta: 42,
+        });
         let n = 0;
         const finishAfter = text.includes("DELAY") ? 20 : 0;
         slowTimer = setInterval(() => {

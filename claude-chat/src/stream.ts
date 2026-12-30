@@ -46,6 +46,35 @@ function contentBlocks(message: unknown): Record<string, unknown>[] {
   return content.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)));
 }
 
+export function friendlySystemStatus(event: Record<string, unknown>): string | undefined {
+  const subtype = asString(event.subtype);
+  if (!subtype || subtype === "init") {
+    return undefined;
+  }
+  if (subtype === "api_retry") {
+    const attempt = event.attempt ?? "?";
+    const error = asString(event.error) ?? "retrying";
+    return `API ${error}, retry ${attempt}`;
+  }
+  if (subtype === "thinking_tokens" || subtype === "thinking") {
+    return "Thinking…";
+  }
+  if (subtype === "status") {
+    const status = asString(event.status);
+    if (!status) {
+      return undefined;
+    }
+    if (status === "compacting") {
+      return "Compacting…";
+    }
+    return "Working…";
+  }
+  if (subtype === "compact_boundary") {
+    return undefined;
+  }
+  return "Working…";
+}
+
 function toolResultText(content: unknown): string {
   if (typeof content === "string") {
     return content;
@@ -103,12 +132,8 @@ export function parseClaudeEvent(event: unknown): ParsedStreamEvent[] {
     if (rec.subtype === "init") {
       return [{ kind: "init", sessionId, raw: event }];
     }
-    if (rec.subtype === "api_retry") {
-      const attempt = rec.attempt ?? "?";
-      const error = asString(rec.error) ?? "retrying";
-      return [{ kind: "status", sessionId, text: `API ${error}, retry ${attempt}`, raw: event }];
-    }
-    return [{ kind: "status", sessionId, text: asString(rec.subtype) ?? "Working…", raw: event }];
+    const text = friendlySystemStatus(rec);
+    return text ? [{ kind: "status", sessionId, text, raw: event }] : [{ kind: "ignore", sessionId, raw: event }];
   }
 
   if (rec.type === "stream_event") {
@@ -241,7 +266,7 @@ export function parseClaudeEvent(event: unknown): ParsedStreamEvent[] {
 
   if (rec.type === "tool_progress") {
     const name = asString(rec.tool_name) ?? "Tool";
-    return [{ kind: "status", sessionId, text: `${name} still running…`, raw: event }];
+    return [{ kind: "status", sessionId, text: `Running ${name}…`, raw: event }];
   }
 
   return [{ kind: "ignore", sessionId, raw: event }];

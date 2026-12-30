@@ -118,6 +118,7 @@
         message.text = (message.text || "") + event.text;
         renderTranscript();
       }
+      showWorkStatus("Writing…");
       return;
     }
     if (event.type === "thinking") {
@@ -126,6 +127,7 @@
         message.thinking = (message.thinking || "") + event.text;
         renderTranscript();
       }
+      showWorkStatus("Thinking…");
       return;
     }
     if (event.type === "tool_use" || event.type === "tool_result") {
@@ -139,6 +141,9 @@
         else message.tools.push(event.tool);
         renderTranscript();
       }
+      if (event.type === "tool_use") {
+        showWorkStatus("Running " + (event.tool?.name || "tool") + "…");
+      }
       return;
     }
     if (event.type === "permission_request") {
@@ -150,15 +155,14 @@
       return;
     }
     if (event.type === "status") {
-      if (event.text && event.text !== "Thinking…") {
-        showToast(event.text);
-      }
+      if (event.text) showWorkStatus(event.text);
       return;
     }
     if (event.type === "turn_end") {
       state.streaming = Boolean(event.streaming);
       state.session = event.session;
       if (event.error) showToast(event.error);
+      else if (!state.streaming) hideWorkStatus();
       renderAll();
       return;
     }
@@ -190,6 +194,11 @@
     renderAuth();
     renderSessions();
     renderTranscript();
+    if (state.streaming) {
+      if (statusToast.classList.contains("hidden")) showWorkStatus("Working…");
+    } else if (!statusToast.classList.contains("error")) {
+      hideWorkStatus();
+    }
   }
 
   function renderSteerButton() {
@@ -202,6 +211,7 @@
     if (!items.length) {
       queueTray.classList.add("hidden");
       queueTray.innerHTML = "";
+      pinTranscript();
       return;
     }
     queueTray.classList.remove("hidden");
@@ -226,6 +236,7 @@
     Array.prototype.forEach.call(queueTray.querySelectorAll(".queue-chip"), function (chip, index) {
       chip.querySelector(".queue-text").textContent = items[index].text;
     });
+    pinTranscript();
   }
 
   function renderAuth() {
@@ -303,9 +314,7 @@
       return;
     }
     transcript.innerHTML = messages.map(renderMessage).join("");
-    if (state.stickToBottom) {
-      transcript.scrollTop = transcript.scrollHeight;
-    }
+    pinTranscript();
   }
 
   function renderTool(tool) {
@@ -391,12 +400,37 @@
       .replace(/"/g, "&quot;");
   }
 
+  function pinTranscript() {
+    if (state.stickToBottom) {
+      transcript.scrollTop = transcript.scrollHeight;
+    }
+  }
+
+  function showWorkStatus(text) {
+    statusToast.textContent = text;
+    statusToast.classList.remove("hidden", "error");
+    clearTimeout(showToast.timer);
+    pinTranscript();
+  }
+
+  function hideWorkStatus() {
+    statusToast.classList.add("hidden");
+    statusToast.classList.remove("error");
+    pinTranscript();
+  }
+
   function showToast(text) {
     statusToast.textContent = text;
     statusToast.classList.remove("hidden");
+    statusToast.classList.add("error");
     clearTimeout(showToast.timer);
+    pinTranscript();
     showToast.timer = setTimeout(function () {
-      statusToast.classList.add("hidden");
+      if (state.streaming) {
+        showWorkStatus("Working…");
+        return;
+      }
+      hideWorkStatus();
     }, 2400);
   }
 
@@ -461,6 +495,7 @@
       state.streaming = true;
       stopBtn.classList.remove("hidden");
       setStatus("Working…", "working");
+      showWorkStatus("Working…");
     }
     send({
       type: "send",

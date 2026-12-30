@@ -147,6 +147,91 @@ body {
   padding: 0;
 }
 
+.popout-btn {
+  display: none;
+}
+
+.popout-btn:not(.hidden):not([hidden]) {
+  display: inline-flex;
+}
+
+@media (pointer: coarse) {
+  .popout-btn {
+    display: none !important;
+  }
+}
+
+html.in-popout .popout-btn,
+html.popout-open .popout-btn {
+  display: none !important;
+}
+
+html.in-popout,
+html.in-popout body {
+  height: 100%;
+}
+
+html.in-popout #app {
+  max-width: none;
+  height: 100%;
+}
+
+.popout-placeholder,
+.popout-prompt {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.popout-placeholder p,
+.popout-prompt p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.popout-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.popout-prompt-card {
+  width: min(100%, 360px);
+  background: var(--panel);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.popout-prompt-card strong {
+  font-size: 18px;
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    gap: 2px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .stop-btn {
+    padding: 0 8px;
+    min-width: 44px;
+  }
+}
+
 .icon-btn svg {
   width: 22px;
   height: 22px;

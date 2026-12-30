@@ -25,6 +25,12 @@
             <span id="statusLine" class="status-line">Connecting…</span>
           </span>
         </div>
+        <button id="popoutBtn" class="icon-btn popout-btn hidden" type="button" aria-label="Pop out" title="Pop out" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+            <rect x="12" y="11" width="6.5" height="5.5" rx="1" />
+          </svg>
+        </button>
         <button id="newChatBtn" class="icon-btn" type="button" aria-label="New chat">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
@@ -66,6 +72,22 @@
       </div>
     </div>
 
+    <div id="popoutPlaceholder" class="popout-placeholder hidden">
+      <p>Chat is in the floating window</p>
+      <button id="bringBackBtn" class="send-btn" type="button">Bring back</button>
+    </div>
+
+    <div id="popoutPrompt" class="popout-prompt hidden" role="dialog" aria-labelledby="popoutPromptTitle">
+      <div class="popout-prompt-card">
+        <strong id="popoutPromptTitle">Open floating window</strong>
+        <p>Keep Claude Chat on top while you work in other windows.</p>
+        <div class="modal-actions">
+          <button id="openFloatingBtn" class="send-btn" type="button">Open floating window</button>
+          <button id="dismissPopoutPrompt" class="text-btn" type="button">Not now</button>
+        </div>
+      </div>
+    </div>
+
     <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-card">
         <h2>Claude subscription</h2>
@@ -87,6 +109,7 @@
     </div>
 
     <script src="markdown.js"></script>
+    <script src="popout.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

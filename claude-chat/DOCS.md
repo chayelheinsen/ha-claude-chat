@@ -59,6 +59,8 @@ Claude Code starts in **auto** mode (`--permission-mode auto`). There is no Ask 
 - Queued messages stay on the server, so they are still there if the phone app reconnects. Each queued chip has **Steer** and **×**.
 - While Claude is working, **Stop** cancels the current turn and leaves queued messages paused. Send or Steer a message to continue.
 - A short status line such as **Thinking…** or **Running Bash…** sits above the composer and does not cover the chat.
+- On a desktop browser, **Pop out** keeps the chat in a small always-on-top window. Chrome, Edge, Brave, and Arc use Document Picture-in-Picture. Safari and Firefox open a compact popup instead. The button is hidden on phones and touch layouts.
+- Inside the Home Assistant Ingress panel, **Pop out** first opens the same Ingress URL in a top-level tab, because Picture-in-Picture cannot start from an iframe. That tab shows **Open floating window**, which you tap once to create the floating window. **Bring back** returns the chat to the original page.
 - Claude Code runs in auto mode. If it still asks to run a tool, tap **Allow** or **Deny**.
 - Code blocks have a **Copy** button.
 - On a new chat, the empty state offers **Check HA config**, **Check recent HA logs**, and **Review my automations**.

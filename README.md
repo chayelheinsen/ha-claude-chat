@@ -17,6 +17,7 @@ The app runs the official `claude` CLI in streaming JSON mode and serves the UI 
 - Stop button for an in-flight reply; queued messages stay paused until you send or steer
 - Empty-state shortcuts for common Home Assistant questions, such as checking config, logs, and automations
 - Light and dark themes that follow the system setting
+- Desktop Pop out button for a small always-on-top window in Chrome, Edge, Brave, and Arc; Safari and Firefox open a compact popup
 
 ## Install
 

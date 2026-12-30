@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Add a desktop Pop out button that keeps Claude Chat in a small always-on-top window.
+- Use Document Picture-in-Picture in Chrome, Edge, Brave, and Arc. Safari and Firefox get a compact popup.
+- From the Home Assistant Ingress iframe, Pop out opens the chat top-level first, then a one-tap prompt starts the floating window.
+
 ## 1.0.4
 
 - Keep the working status in the composer stack so it never covers the last lines of a reply.

@@ -447,7 +447,7 @@
 
   transcript.addEventListener("click", function (event) {
     const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
+    if (!target || target.nodeType !== 1) return;
     const prompt = target.getAttribute("data-prompt");
     if (prompt) {
       input.value = prompt;
@@ -519,7 +519,7 @@
 
   queueTray.addEventListener("click", function (event) {
     const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
+    if (!target || target.nodeType !== 1) return;
     const steerId = target.getAttribute("data-steer");
     const removeId = target.getAttribute("data-remove");
     if (steerId) {

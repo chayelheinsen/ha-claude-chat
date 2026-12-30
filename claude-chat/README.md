@@ -11,6 +11,7 @@ This app runs the official `claude` CLI with your Claude Pro, Max, or Ultra subs
 - Claude Code auto permission mode
 - Session history that resumes after a restart
 - Queue follow-ups while Claude is working, or Steer to interrupt and send a new direction
+- Desktop Pop out for a floating always-on-top chat window
 - Subscription sign-in from the chat UI, or an optional `claude setup-token` value
 
 ## Install

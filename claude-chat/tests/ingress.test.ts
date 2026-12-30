@@ -29,6 +29,14 @@ describe("ingress HTTP routing", () => {
       assert.equal(local.status, 200);
       assert.ok(localHtml.includes('<base href="/">'));
       assert.ok(localHtml.includes('href="styles.css"'));
+      assert.ok(localHtml.includes('id="popoutBtn"'));
+      assert.ok(localHtml.includes('src="popout.js"'));
+
+      const popout = await fetch(`${baseUrl}/?popout=1`);
+      const popoutHtml = await popout.text();
+      assert.equal(popout.status, 200);
+      assert.ok(popoutHtml.includes('<base href="/">'));
+      assert.ok(popoutHtml.includes("Open floating window"));
 
       const ingress = await fetch(`${baseUrl}/api/hassio_ingress/abc123/`, {
         headers: { "X-Ingress-Path": "/api/hassio_ingress/abc123" },
@@ -36,6 +44,23 @@ describe("ingress HTTP routing", () => {
       const ingressHtml = await ingress.text();
       assert.equal(ingress.status, 200);
       assert.ok(ingressHtml.includes('<base href="/api/hassio_ingress/abc123/">'));
+
+      const ingressPopout = await fetch(`${baseUrl}/api/hassio_ingress/abc123/?popout=1`, {
+        headers: { "X-Ingress-Path": "/api/hassio_ingress/abc123" },
+      });
+      const ingressPopoutHtml = await ingressPopout.text();
+      assert.equal(ingressPopout.status, 200);
+      assert.ok(ingressPopoutHtml.includes('<base href="/api/hassio_ingress/abc123/">'));
+      assert.ok(ingressPopoutHtml.includes('src="popout.js"'));
+
+      const ingressCss = await fetch(`${baseUrl}/api/hassio_ingress/abc123/styles.css`, {
+        headers: { "X-Ingress-Path": "/api/hassio_ingress/abc123" },
+      });
+      assert.equal(ingressCss.status, 200);
+      const ingressJs = await fetch(`${baseUrl}/api/hassio_ingress/abc123/popout.js`, {
+        headers: { "X-Ingress-Path": "/api/hassio_ingress/abc123" },
+      });
+      assert.equal(ingressJs.status, 200);
 
       const forwarded = await fetch(`${baseUrl}/api/status`, {
         headers: { "X-Forwarded-Prefix": "/api/hassio_ingress/abc123" },
